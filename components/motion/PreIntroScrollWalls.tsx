@@ -153,21 +153,31 @@ function compileShader(
   return shader;
 }
 
+type AtlasSource = HTMLImageElement | ImageBitmap;
+
+function getSourceDimensions(src: AtlasSource): { w: number; h: number } {
+  if ("naturalWidth" in src) {
+    return { w: src.naturalWidth, h: src.naturalHeight };
+  }
+  return { w: src.width, h: src.height };
+}
+
 function paintStripAtlas(
   ctx: CanvasRenderingContext2D,
   width: number,
   slotHeight: number,
   cards: { title: string; image: string }[],
-  loadedImages: Map<string, HTMLImageElement>
+  loadedImages: Map<string, AtlasSource>,
+  monochrome: boolean
 ) {
   const totalH = slotHeight * cards.length;
   ctx.clearRect(0, 0, width, totalH);
 
-  const padX = 10;
-  const padY = 12;
+  const padX = 8;
+  const padY = 10;
   const cardW = width - padX * 2;
   const cardH = slotHeight - padY * 2;
-  const radius = 22;
+  const radius = 20;
 
   cards.forEach((card, idx) => {
     const top = idx * slotHeight + padY;
@@ -178,17 +188,20 @@ function paintStripAtlas(
     ctx.roundRect(padX, top, cardW, cardH, radius);
     ctx.clip();
 
-    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-      const scale = Math.max(cardW / img.naturalWidth, cardH / img.naturalHeight);
-      const drawW = img.naturalWidth * scale;
-      const drawH = img.naturalHeight * scale;
+    const dims = img ? getSourceDimensions(img) : { w: 0, h: 0 };
+    if (img && dims.w > 0 && dims.h > 0) {
+      const scale = Math.max(cardW / dims.w, cardH / dims.h);
+      const drawW = dims.w * scale;
+      const drawH = dims.h * scale;
       const drawX = padX + (cardW - drawW) * 0.5;
       const drawY = top + (cardH - drawH) * 0.5;
+      ctx.filter = monochrome ? "grayscale(1) contrast(1.08)" : "none";
       ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      ctx.filter = "none";
     } else {
       const grad = ctx.createLinearGradient(padX, top, padX, top + cardH);
-      grad.addColorStop(0, "#0F172A");
-      grad.addColorStop(1, "#060B14");
+      grad.addColorStop(0, monochrome ? "#18181B" : "#0F172A");
+      grad.addColorStop(1, monochrome ? "#09090B" : "#060B14");
       ctx.fillStyle = grad;
       ctx.fillRect(padX, top, cardW, cardH);
     }
@@ -207,19 +220,34 @@ function paintStripAtlas(
 export function WebGLScrollWalls({
   openProgress,
   visible,
+  monochrome = false,
 }: {
-  openProgress: MotionValue<number>;
+  openProgress?: MotionValue<number>;
   visible: boolean;
+  monochrome?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const visibleRef = useRef(visible);
+  const monochromeRef = useRef(monochrome);
   const enterStartRef = useRef<number | null>(null);
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+  const reflushRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (monochromeRef.current !== monochrome) {
+      monochromeRef.current = monochrome;
+      reflushRef.current?.();
+    }
+  }, [monochrome]);
 
   useEffect(() => {
     visibleRef.current = visible;
-    if (visible && enterStartRef.current === null) {
-      enterStartRef.current = performance.now();
-    } else if (!visible) {
+    if (visible) {
+      if (enterStartRef.current === null) {
+        enterStartRef.current = performance.now();
+      }
+      wakeLoopRef.current?.();
+    } else {
       enterStartRef.current = null;
     }
   }, [visible]);
@@ -230,8 +258,9 @@ export function WebGLScrollWalls({
 
     const gl = canvas.getContext("webgl", {
       alpha: true,
-      antialias: true,
+      antialias: false,
       premultipliedAlpha: true,
+      preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
     if (!gl) return;
@@ -267,11 +296,13 @@ export function WebGLScrollWalls({
     const uTexLoc = gl.getUniformLocation(program, "u_tex");
     const uAlphaLoc = gl.getUniformLocation(program, "u_alpha");
 
-    const atlasW = 512;
-    const slotH = 512;
-    const loadedImages = new Map<string, HTMLImageElement>();
+    const atlasW = 256;
+    const slotH = 256;
+    const loadedImages = new Map<string, AtlasSource>();
     const stripCanvases: HTMLCanvasElement[] = [];
     const stripTextures: (WebGLTexture | null)[] = [];
+    const dirtyWalls = new Set<number>();
+    let flushRaf = 0;
 
     const uploadWallTexture = (wallIdx: number) => {
       const tex = stripTextures[wallIdx];
@@ -280,13 +311,32 @@ export function WebGLScrollWalls({
       const ctx = stripCanvas.getContext("2d");
       if (!tex || !ctx || !spec) return;
 
-      paintStripAtlas(ctx, atlasW, slotH, spec.cards, loadedImages);
+      paintStripAtlas(ctx, atlasW, slotH, spec.cards, loadedImages, monochromeRef.current);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stripCanvas);
-      gl.generateMipmap(gl.TEXTURE_2D);
     };
 
+    const scheduleFlush = () => {
+      if (flushRaf || disposed) return;
+      flushRaf = window.requestAnimationFrame(() => {
+        flushRaf = 0;
+        if (disposed || dirtyWalls.size === 0) return;
+        const first = dirtyWalls.values().next().value as number;
+        dirtyWalls.delete(first);
+        uploadWallTexture(first);
+        if (dirtyWalls.size > 0) {
+          scheduleFlush();
+        }
+      });
+    };
+
+    reflushRef.current = () => {
+      WALL_SPECS.forEach((_, idx) => dirtyWalls.add(idx));
+      scheduleFlush();
+    };
+
+    const tinySeed = new Uint8Array([10, 15, 28, 255]);
     WALL_SPECS.forEach((spec, idx) => {
       const offscreen = document.createElement("canvas");
       offscreen.width = atlasW;
@@ -297,34 +347,66 @@ export function WebGLScrollWalls({
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, tinySeed);
       stripTextures.push(tex);
-      uploadWallTexture(idx);
+      dirtyWalls.add(idx);
     });
 
     let disposed = false;
     const uniqueSrcs = new Set(WALL_SPECS.flatMap((w) => w.cards.map((c) => c.image)));
-    uniqueSrcs.forEach((src) => {
+    const markSrcReady = (src: string, asset: AtlasSource) => {
+      if (disposed) return;
+      loadedImages.set(src, asset);
+      WALL_SPECS.forEach((spec, idx) => {
+        if (spec.cards.some((c) => c.image === src)) {
+          dirtyWalls.add(idx);
+        }
+      });
+      scheduleFlush();
+    };
+
+    const loadFallbackImage = (src: string) => {
       const img = new window.Image();
       img.decoding = "async";
       img.onload = () => {
         if (disposed) return;
-        loadedImages.set(src, img);
-        WALL_SPECS.forEach((spec, idx) => {
-          if (spec.cards.some((c) => c.image === src)) {
-            uploadWallTexture(idx);
-          }
-        });
+        markSrcReady(src, img);
       };
       img.src = src;
+    };
+
+    uniqueSrcs.forEach((src) => {
+      if (typeof window.createImageBitmap === "function") {
+        fetch(src)
+          .then((res) => (res.ok ? res.blob() : Promise.reject()))
+          .then((blob) =>
+            window.createImageBitmap(blob, {
+              resizeWidth: atlasW,
+              resizeQuality: "medium",
+            })
+          )
+          .then((bitmap) => {
+            if (disposed) {
+              bitmap.close();
+              return;
+            }
+            markSrcReady(src, bitmap);
+          })
+          .catch(() => {
+            if (!disposed) loadFallbackImage(src);
+          });
+      } else {
+        loadFallbackImage(src);
+      }
     });
 
     let canvasW = window.innerWidth || 1280;
     let canvasH = window.innerHeight || 760;
 
     const handleResize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvasW = canvas.clientWidth || window.innerWidth || 1280;
       canvasH = canvas.clientHeight || window.innerHeight || 760;
       canvas.width = Math.max(1, Math.round(canvasW * dpr));
@@ -335,6 +417,27 @@ export function WebGLScrollWalls({
     handleResize();
     window.addEventListener("resize", handleResize);
 
+    // Pre-warm WebGL shader pipeline silently during preloader (u_alpha = 0)
+    // so ANGLE does not stall on the first draw at t = 1.35s.
+    const warmupId = window.setTimeout(() => {
+      if (disposed) return;
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(aUvLoc);
+      gl.vertexAttribPointer(aUvLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(uAspectLoc, Math.max(0.45, canvasW / Math.max(1, canvasH)));
+      gl.uniform1f(uEnterLoc, 0);
+      gl.uniform1f(uExitLoc, 0);
+      gl.uniform1f(uSideLoc, -1);
+      gl.uniform1f(uLayerLoc, 0);
+      gl.uniform1f(uScrollLoc, 0);
+      gl.uniform1f(uTexRepeatLoc, 1);
+      gl.uniform1f(uAlphaLoc, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
+    }, 220);
+
     let rafId = 0;
     let lastTs = performance.now();
     const scrollOffsets = [0.05, 0.32, 0.18, 0.64];
@@ -343,14 +446,16 @@ export function WebGLScrollWalls({
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const render = (now: number) => {
+      if (!visibleRef.current) {
+        rafId = 0;
+        return;
+      }
       rafId = window.requestAnimationFrame(render);
       const dt = reducedMotion ? 0 : Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
 
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-
-      if (!visibleRef.current) return;
 
       const enterElapsed = reducedMotion
         ? 1
@@ -360,7 +465,7 @@ export function WebGLScrollWalls({
       const enterRaw = Math.min(1, Math.max(0, enterElapsed));
       const enterEased = 1 - Math.pow(1 - enterRaw, 3);
 
-      const exitRaw = Math.min(1, Math.max(0, openProgress.get()));
+      const exitRaw = openProgress ? Math.min(1, Math.max(0, openProgress.get())) : 0;
       const exitEased =
         exitRaw < 0.5
           ? 4 * exitRaw * exitRaw * exitRaw
@@ -412,12 +517,29 @@ export function WebGLScrollWalls({
       });
     };
 
-    rafId = window.requestAnimationFrame(render);
+    const ensureLoop = () => {
+      if (disposed) return;
+      if (visibleRef.current && !rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+    wakeLoopRef.current = ensureLoop;
+    ensureLoop();
 
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(rafId);
+      wakeLoopRef.current = null;
+      reflushRef.current = null;
+      window.clearTimeout(warmupId);
+      if (flushRaf) window.cancelAnimationFrame(flushRaf);
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
+      loadedImages.forEach((asset) => {
+        if ("close" in asset && typeof asset.close === "function") {
+          asset.close();
+        }
+      });
       stripTextures.forEach((tex) => {
         if (tex) gl.deleteTexture(tex);
       });
@@ -431,6 +553,7 @@ export function WebGLScrollWalls({
   return (
     <canvas
       ref={canvasRef}
+      data-webgl-walls="true"
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 z-10 h-full w-full"
     />
@@ -447,6 +570,7 @@ export function ForgeMatrixMark({
   loop?: boolean;
 }) {
   const { mode } = useBrandPalette();
+  const isMono = mode === "mono";
   const isLogo = mode === "logo";
   const [cycle, setCycle] = useState(0);
 
@@ -458,19 +582,23 @@ export function ForgeMatrixMark({
     return () => window.clearInterval(id);
   }, [paused, loop]);
 
-  const sparkColors = isLogo
-    ? ["#F9AB19", "#F52029", "#30BBFB"]
-    : ["#67E8F9", "#67E8F9", "#67E8F9"];
+  const sparkColors = isMono
+    ? ["#FFFFFF", "#3B82F6", "#A1A1AA"]
+    : isLogo
+      ? ["#F9AB19", "#F52029", "#30BBFB"]
+      : ["#67E8F9", "#67E8F9", "#67E8F9"];
 
   return (
     <div key={cycle} className="relative flex flex-col items-center text-center select-none">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-10 -inset-y-4 rounded-full opacity-60 blur-2xl"
+        className="pointer-events-none absolute -inset-x-12 -inset-y-6 rounded-full opacity-75"
         style={{
-          background: isLogo
-            ? "radial-gradient(circle, rgba(249,171,25,0.18) 0%, rgba(245,32,41,0.14) 52%, rgba(42,164,221,0.14) 100%)"
-            : "rgba(56, 189, 248, 0.15)",
+          background: isMono
+            ? "radial-gradient(ellipse at center, rgba(255,255,255,0.12) 0%, rgba(59,130,246,0.08) 46%, transparent 78%)"
+            : isLogo
+              ? "radial-gradient(ellipse at center, rgba(249,171,25,0.16) 0%, rgba(245,32,41,0.1) 42%, rgba(42,164,221,0.06) 68%, transparent 80%)"
+              : "radial-gradient(ellipse at center, rgba(56,189,248,0.18) 0%, rgba(56,189,248,0.05) 60%, transparent 78%)",
         }}
       />
 
@@ -512,6 +640,7 @@ export function ForgeMatrixMark({
                     transformOrigin: "bottom center",
                     willChange: "transform",
                   }}
+                  data-snapshot-text="true"
                   className="inline-block"
                 >
                   {char}
@@ -535,6 +664,7 @@ export function ForgeMatrixMark({
                 ease: [0.22, 1, 0.36, 1],
               }}
               style={{ willChange: "transform, opacity" }}
+              data-snapshot-text="true"
               className="inline-block"
             >
               {char}
@@ -558,11 +688,14 @@ export function ForgeMatrixMark({
             }}
             style={{
               willChange: "transform, opacity",
-              backgroundColor: isLogo ? "#F52029" : "#38BDF8",
-              boxShadow: isLogo
-                ? "0 0 18px rgba(245,32,41,0.85)"
-                : "0 0 18px rgba(56,189,248,0.85)",
+              backgroundColor: isMono ? "#3B82F6" : isLogo ? "#F52029" : "#38BDF8",
+              boxShadow: isMono
+                ? "0 0 18px rgba(59,130,246,0.85)"
+                : isLogo
+                  ? "0 0 18px rgba(245,32,41,0.85)"
+                  : "0 0 18px rgba(56,189,248,0.85)",
             }}
+            data-snapshot-box="true"
             className="inline-block h-3 w-3 rounded-[3px] sm:h-4 sm:w-4"
           />
 
@@ -599,13 +732,23 @@ export function ForgeMatrixMark({
         }}
         className="mt-2 font-avant text-base font-bold tracking-[0.26em] uppercase sm:text-xl lg:text-2xl"
       >
-        {isLogo ? (
+        {isMono ? (
+          <span data-snapshot-text="true" className="text-zinc-200">
+            Web Infotech
+          </span>
+        ) : isLogo ? (
           <>
-            <span style={{ color: "#F9AB19" }}>Web</span>{" "}
-            <span style={{ color: "#30BBFB" }}>Infotech</span>
+            <span data-snapshot-text="true" style={{ color: "#F9AB19" }}>
+              Web
+            </span>{" "}
+            <span data-snapshot-text="true" style={{ color: "#30BBFB" }}>
+              Infotech
+            </span>
           </>
         ) : (
-          <span className="text-sky-300">Web Infotech</span>
+          <span data-snapshot-text="true" className="text-sky-300">
+            Web Infotech
+          </span>
         )}
       </motion.p>
     </div>

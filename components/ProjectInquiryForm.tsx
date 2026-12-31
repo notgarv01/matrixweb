@@ -5,14 +5,9 @@ import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { CheckCircle2, Mail, MessageCircle, Send } from "lucide-react";
 import { useBrandPalette } from "@/lib/brand-palette";
 import { SITE_CONFIG } from "@/lib/data";
+import { useLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 import { cn } from "@/lib/utils";
-
-const SERVICES_OPTIONS = [
-  "Web & App Development",
-  "Business Systems & CMS",
-  "Digital Growth & SEO",
-  "IT Consulting & Team",
-];
 
 export default function ProjectInquiryForm({
   variant = "light",
@@ -20,8 +15,14 @@ export default function ProjectInquiryForm({
   variant?: "light" | "dark";
 }) {
   const { mode } = useBrandPalette();
+  const { lang } = useLanguage();
+  const cgCopy = getCopy(lang).contactGlobe;
+  const fields = getCopy(lang).contactPage.fields;
+  const isMono = mode === "mono";
   const isLogo = mode === "logo";
-  const [selectedService, setSelectedService] = useState(SERVICES_OPTIONS[0]);
+  const [selectedService, setSelectedService] = useState<string>(
+    cgCopy.serviceOptions[0]
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -86,11 +87,19 @@ export default function ProjectInquiryForm({
             : "border-slate-200 bg-white text-slate-900 shadow-xs"
         )}
       >
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
-          <CheckCircle2 className="h-6 w-6" />
+        <div
+          className={
+            isMono
+              ? "mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 text-white"
+              : "mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"
+          }
+        >
+          <CheckCircle2 className={isMono ? "h-6 w-6 text-[var(--brand-dark-accent)]" : "h-6 w-6"} />
         </div>
         <h3 className="font-avant text-xl font-bold">
-          Ready to send, {name}
+          {lang === "hi"
+            ? `Message bhejne ke liye ready hai, ${name}`
+            : `Ready to send, ${name}`}
         </h3>
         <p
           className={cn(
@@ -98,9 +107,19 @@ export default function ProjectInquiryForm({
             isDark ? "text-slate-300" : "text-slate-600"
           )}
         >
-          Your inquiry draft for{" "}
-          <span className="font-semibold">{selectedService}</span> opened in your
-          email app. You can also send it on WhatsApp right away.
+          {lang === "hi" ? (
+            <>
+              Aapki <span className="font-semibold">{selectedService}</span>{" "}
+              inquiry email app mein open ho chuki hai. Aap chahein toh isse
+              directly WhatsApp par bhi bhej sakte hain.
+            </>
+          ) : (
+            <>
+              Your inquiry draft for{" "}
+              <span className="font-semibold">{selectedService}</span> opened in
+              your email app. You can also send it on WhatsApp right away.
+            </>
+          )}
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -108,17 +127,25 @@ export default function ProjectInquiryForm({
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className={
+              isMono
+                ? "inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-zinc-400 bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
+                : "inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            }
           >
             <MessageCircle className="h-4 w-4" />
-            <span>Send on WhatsApp</span>
+            <span>
+              {lang === "hi" ? "WhatsApp Par Bhejein" : "Send on WhatsApp"}
+            </span>
           </a>
           <a
             href={mailtoHref}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--brand-light-primary)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--brand-light-primary-hover)]"
           >
             <Mail className="h-4 w-4" />
-            <span>Open Email Again</span>
+            <span>
+              {lang === "hi" ? "Email Dubara Kholein" : "Open Email Again"}
+            </span>
           </a>
           <button
             type="button"
@@ -136,7 +163,7 @@ export default function ProjectInquiryForm({
                 : "border-slate-200 text-slate-800 hover:bg-slate-50"
             )}
           >
-            Edit message
+            {lang === "hi" ? "Details Edit Karein" : "Edit message"}
           </button>
         </div>
       </div>
@@ -221,10 +248,10 @@ export default function ProjectInquiryForm({
             isDark ? "text-[var(--brand-dark-accent)]" : "text-[var(--brand-light-primary)]"
           )}
         >
-          Pick What You Need
+          {lang === "hi" ? "Service Select Karein" : "Pick What You Need"}
         </span>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {SERVICES_OPTIONS.map((service) => {
+          {cgCopy.serviceOptions.map((service) => {
             const active = selectedService === service;
             return (
               <button
@@ -252,7 +279,7 @@ export default function ProjectInquiryForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="inquiry-name" className={labelClass}>
-            Full Name *
+            {fields.name}
           </label>
           <input
             id="inquiry-name"
@@ -266,7 +293,7 @@ export default function ProjectInquiryForm({
         </div>
         <div>
           <label htmlFor="inquiry-email" className={labelClass}>
-            Work Email *
+            {fields.email}
           </label>
           <input
             id="inquiry-email"
@@ -282,7 +309,7 @@ export default function ProjectInquiryForm({
 
       <div className="mt-4">
         <label htmlFor="inquiry-phone" className={labelClass}>
-          Phone / WhatsApp (Optional)
+          {fields.phone}
         </label>
         <input
           id="inquiry-phone"
@@ -296,7 +323,7 @@ export default function ProjectInquiryForm({
 
       <div className="mt-4">
         <label htmlFor="inquiry-message" className={labelClass}>
-          Project Details *
+          {fields.details}
         </label>
         <textarea
           id="inquiry-message"
@@ -304,7 +331,7 @@ export default function ProjectInquiryForm({
           required
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Tell us about your website, business tools, or marketing goals..."
+          placeholder={fields.detailsPlaceholder}
           className={cn(
             "w-full rounded-lg border px-3.5 py-2.5 text-sm focus:ring-2 focus:outline-none",
             isDark
@@ -323,7 +350,7 @@ export default function ProjectInquiryForm({
             : "bg-[var(--brand-light-primary)] text-white hover:bg-[var(--brand-light-primary-hover)] focus:ring-[var(--brand-light-primary)]/30"
         )}
       >
-        <span>Send Inquiry</span>
+        <span>{fields.submit}</span>
         <Send className="h-4 w-4" />
       </button>
     </motion.form>

@@ -18,18 +18,27 @@ const CELLS = [
 
 export default function Loader4({ className }: { className?: string }) {
   const { mode } = useBrandPalette();
-  const isLogo = mode === "logo";
+  const useMonoLoader = mode !== "logo";
 
   return (
     <div
       role="status"
       aria-label="Loading Matrix Web Infotech"
-      className={cn("grid grid-cols-3 gap-2.5 sm:gap-3.5", className)}
+      className={cn("grid grid-cols-3 gap-1.5 sm:gap-2", className)}
     >
       {CELLS.map((cell, idx) => {
-        const baseColor = isLogo ? cell.base : "#163834";
-        const peakColor = isLogo ? cell.peak : "#10FF88";
-        const settleColor = isLogo ? cell.base : "#184E47";
+        const baseColor = useMonoLoader ? "#18181B" : cell.base;
+        const peakColor = useMonoLoader
+          ? idx === 4
+            ? "#3B82F6"
+            : "#F4F4F5"
+          : cell.peak;
+        const settleColor = useMonoLoader ? "#27272A" : cell.base;
+        const glowColor = useMonoLoader
+          ? idx === 4
+            ? "rgba(59,130,246,0.42)"
+            : "rgba(255,255,255,0.22)"
+          : cell.glow;
 
         return (
           <motion.span
@@ -47,9 +56,9 @@ export default function Loader4({ className }: { className?: string }) {
               ease: "easeInOut",
             }}
             style={{
-              boxShadow: `0 0 24px ${isLogo ? cell.glow : "rgba(16,255,136,0.28)"}`,
+              boxShadow: `0 0 14px ${glowColor}`,
             }}
-            className="h-14 w-14 rounded-xl sm:h-20 sm:w-20 sm:rounded-2xl"
+            className="h-8 w-8 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl"
           />
         );
       })}

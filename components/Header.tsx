@@ -9,15 +9,13 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { MEGA_MENU_COLUMNS, SITE_CONFIG } from "@/lib/data";
-import { LOGO_BRAND_SWATCHES, useBrandPalette } from "@/lib/brand-palette";
+import { SITE_CONFIG } from "@/lib/data";
+/* Theme toggle temporarily commented out:
+import { LOGO_BRAND_SWATCHES, MONO_BRAND_SWATCHES, useBrandPalette } from "@/lib/brand-palette";
+*/
+import { useLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 import { cn } from "@/lib/utils";
-
-const NAV_LINKS = [
-  { label: "Process", href: "/#process" },
-  { label: "About", href: "/about" },
-  { label: "Contact", href: "/contact" },
-];
 
 export default function Header() {
   const pathname = usePathname();
@@ -26,22 +24,42 @@ export default function Header() {
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
 
+  /* Theme toggle temporarily commented out:
   const { mode, setMode, toggleMode } = useBrandPalette();
+  */
+  const { lang } = useLanguage();
+  /* Hinglish toggle temporarily commented out:
+  const { lang, setLang, toggleLang } = useLanguage();
+  */
+  const copy = getCopy(lang);
+  const navLinks = copy.header.navLinks;
+  const megaMenuColumns = copy.header.megaMenu;
 
   const isOverlayPage = pathname === "/" || pathname === "/gms-preview";
 
   useEffect(() => {
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
+      const shouldHide = window.scrollY > 80 && !mobileOpen;
+      setHidden((prev) => (prev === shouldHide ? prev : shouldHide));
+      if (shouldHide) {
+        setMegaOpen((prev) => (prev ? false : prev));
+      }
+    };
+
     const onScroll = () => {
-      if (window.scrollY <= 80 || mobileOpen) {
-        setHidden(false);
-      } else {
-        setHidden(true);
-        setMegaOpen(false);
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(update);
       }
     };
 
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [mobileOpen]);
 
   return (
@@ -88,7 +106,7 @@ export default function Header() {
                   : "text-slate-700 hover:bg-slate-900/5 hover:text-slate-950"
               )}
             >
-              <span>Services</span>
+              <span>{copy.header.services}</span>
               <ChevronDown
                 className={cn(
                   "h-4 w-4 transition-transform duration-150",
@@ -107,7 +125,7 @@ export default function Header() {
                 )}
               >
                 <div className="mx-auto grid max-w-7xl grid-cols-4 gap-6 px-8 py-7">
-                  {MEGA_MENU_COLUMNS.map((col) => (
+                  {megaMenuColumns.map((col) => (
                     <div key={col.title} className="space-y-3">
                       <p
                         className={cn(
@@ -163,14 +181,14 @@ export default function Header() {
             )}
           </div>
 
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={cn(
                 "inline-flex min-h-[44px] items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
                 isOverlayPage
-                  ? pathname === link.href
+                  ? (pathname as string) === link.href
                     ? "bg-white/15 text-white"
                     : "text-white/90 hover:bg-white/10 hover:text-white"
                   : pathname === link.href
@@ -183,18 +201,45 @@ export default function Header() {
           ))}
         </nav>
 
-        {/* Desktop Color Palette Toggle + CTAs */}
+        {/* CTAs (Theme & Language toggles temporarily commented out) */}
         <div className="hidden items-center gap-2.5 lg:flex">
+          {/* Theme toggle temporarily commented out (locked to Classic)
           <div
             role="group"
             aria-label="Switch color theme"
             className={cn(
-              "inline-flex items-center rounded-full border p-0.5 backdrop-blur-md",
+              "inline-flex items-center rounded-full border p-0.5",
               isOverlayPage
-                ? "border-white/20 bg-white/[0.06]"
+                ? "border-white/20 bg-white/[0.08]"
                 : "border-slate-900/12 bg-slate-100/90"
             )}
           >
+            <button
+              type="button"
+              aria-pressed={mode === "mono"}
+              onClick={() => setMode("mono")}
+              title="Black & White with Blue Accent"
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-all",
+                mode === "mono"
+                  ? isOverlayPage
+                    ? "bg-white/18 text-white shadow-xs"
+                    : "bg-white text-slate-900 shadow-xs"
+                  : isOverlayPage
+                    ? "text-white/65 hover:text-white"
+                    : "text-slate-500 hover:text-slate-900"
+              )}
+            >
+              <span className="relative inline-flex h-2.5 w-2.5 items-center justify-center overflow-hidden rounded-full border border-current/40" aria-hidden="true">
+                <span className="h-full w-1/2 bg-black" />
+                <span className="h-full w-1/2 bg-white" />
+                <span
+                  className="absolute h-1 w-1 rounded-full"
+                  style={{ backgroundColor: MONO_BRAND_SWATCHES.accentDark }}
+                />
+              </span>
+              <span>Mono</span>
+            </button>
             <button
               type="button"
               aria-pressed={mode === "logo"}
@@ -250,6 +295,55 @@ export default function Header() {
               <span>Classic</span>
             </button>
           </div>
+          */}
+
+          {/* Hinglish language toggle temporarily commented out
+          <div
+            role="group"
+            aria-label="Switch website language"
+            className={cn(
+              "inline-flex items-center rounded-full border p-0.5",
+              isOverlayPage
+                ? "border-white/20 bg-white/[0.08]"
+                : "border-slate-900/12 bg-slate-100/90"
+            )}
+          >
+            <button
+              type="button"
+              aria-pressed={lang === "en"}
+              onClick={() => setLang("en")}
+              className={cn(
+                "inline-flex h-8 items-center rounded-full px-2.5 text-xs font-semibold transition-all",
+                lang === "en"
+                  ? isOverlayPage
+                    ? "bg-white/18 text-white shadow-xs"
+                    : "bg-white text-slate-900 shadow-xs"
+                  : isOverlayPage
+                    ? "text-white/65 hover:text-white"
+                    : "text-slate-500 hover:text-slate-900"
+              )}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              aria-pressed={lang === "hi"}
+              onClick={() => setLang("hi")}
+              className={cn(
+                "inline-flex h-8 items-center rounded-full px-2.5 text-xs font-semibold transition-all",
+                lang === "hi"
+                  ? isOverlayPage
+                    ? "bg-white/18 text-white shadow-xs"
+                    : "bg-white text-slate-900 shadow-xs"
+                  : isOverlayPage
+                    ? "text-white/65 hover:text-white"
+                    : "text-slate-500 hover:text-slate-900"
+              )}
+            >
+              Hinglish
+            </button>
+          </div>
+          */}
 
           <a
             href={SITE_CONFIG.payOnlineUrl}
@@ -262,7 +356,7 @@ export default function Header() {
                 : "text-slate-600 hover:text-slate-950"
             )}
           >
-            <span>Pay Online</span>
+            <span>{copy.header.payOnline}</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
           <Link
@@ -270,29 +364,54 @@ export default function Header() {
             className={cn(
               "inline-flex min-h-[44px] items-center justify-center rounded-lg px-5 text-sm font-semibold transition-all",
               isOverlayPage
-                ? "border border-white/25 bg-white/15 text-white backdrop-blur-md hover:bg-white/25"
+                ? "border border-white/25 bg-white/15 text-white hover:bg-white/25"
                 : "bg-[var(--brand-light-primary)] text-white shadow-xs hover:bg-[var(--brand-light-primary-hover)]"
             )}
           >
-            Start a Project
+            {copy.header.startProject}
           </Link>
         </div>
 
-        {/* Mobile Quick Color Toggle & Menu Toggle */}
+        {/* Mobile Color Toggle & Menu Toggle (Hinglish toggle temporarily commented out) */}
         <div className="flex items-center gap-2 lg:hidden">
+          {/* Hinglish mobile toggle temporarily commented out
+          <button
+            type="button"
+            onClick={toggleLang}
+            aria-label="Switch between English and Hinglish"
+            className={cn(
+              "inline-flex h-11 items-center rounded-lg border px-2.5 text-xs font-semibold transition-colors",
+              isOverlayPage
+                ? "border-white/20 bg-white/10 text-white"
+                : "border-slate-900/15 bg-white/85 text-slate-900"
+            )}
+          >
+            {lang === "en" ? "EN" : "Hinglish"}
+          </button>
+          */}
+          {/* Theme toggle temporarily commented out (locked to Classic)
           <button
             type="button"
             onClick={toggleMode}
-            aria-label={`Switch to ${mode === "logo" ? "Classic Blue" : "Logo Brand"} colors`}
-            title={mode === "logo" ? "Using Logo Colors (tap for Classic)" : "Using Classic Colors (tap for Logo)"}
+            aria-label={`Switch theme (currently ${mode === "mono" ? "Black & White" : mode === "logo" ? "Logo" : "Classic"})`}
+            title="Cycle Mono / Logo / Classic theme"
             className={cn(
-              "inline-flex h-11 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold backdrop-blur-md transition-colors",
+              "inline-flex h-11 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors",
               isOverlayPage
                 ? "border-white/20 bg-white/10 text-white"
-                : "border-slate-900/15 bg-white/80 text-slate-900"
+                : "border-slate-900/15 bg-white/85 text-slate-900"
             )}
           >
-            {mode === "logo" ? (
+            {mode === "mono" ? (
+              <span className="relative inline-flex h-2.5 w-2.5 items-center justify-center overflow-hidden rounded-full border border-current/40" aria-hidden="true">
+                <span className="h-full w-1/2 bg-black" />
+                <span className="h-full w-1/2 bg-white" />
+                <span
+                  className="absolute h-1 w-1 rounded-full"
+                  style={{ backgroundColor: MONO_BRAND_SWATCHES.accentDark }}
+                />
+              </span>
+            ) : mode === "logo" ? (
               <span className="inline-flex items-center gap-0.5" aria-hidden="true">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: LOGO_BRAND_SWATCHES.gold }} />
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: LOGO_BRAND_SWATCHES.red }} />
@@ -301,8 +420,9 @@ export default function Header() {
             ) : (
               <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-[#0B74B0] to-[#38BDF8]" aria-hidden="true" />
             )}
-            <span>{mode === "logo" ? "Logo" : "Classic"}</span>
+            <span>{mode === "mono" ? "Mono" : mode === "logo" ? "Logo" : "Classic"}</span>
           </button>
+          */}
 
           <button
             type="button"
@@ -310,10 +430,10 @@ export default function Header() {
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
             className={cn(
-              "inline-flex h-11 w-11 items-center justify-center rounded-lg border backdrop-blur-md",
+              "inline-flex h-11 w-11 items-center justify-center rounded-lg border",
               isOverlayPage
                 ? "border-white/20 bg-white/10 text-white"
-                : "border-slate-900/15 bg-white/70 text-slate-900"
+                : "border-slate-900/15 bg-white/85 text-slate-900"
             )}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -342,7 +462,7 @@ export default function Header() {
                   isOverlayPage ? "hover:bg-white/10" : "hover:bg-slate-900/5"
                 )}
               >
-                <span>Services</span>
+                <span>{copy.header.services}</span>
                 <ChevronDown
                   className={cn(
                     "h-4 w-4 transition-transform",
@@ -352,7 +472,7 @@ export default function Header() {
               </button>
               {mobileServicesOpen && (
                 <div className="mt-1 space-y-3 pl-4 pb-2">
-                  {MEGA_MENU_COLUMNS.map((col) => (
+                  {megaMenuColumns.map((col) => (
                     <div key={col.title}>
                       <p
                         className={cn(
@@ -387,7 +507,7 @@ export default function Header() {
               )}
             </div>
 
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -412,7 +532,7 @@ export default function Header() {
                 onClick={() => setMobileOpen(false)}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--brand-light-primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--brand-light-primary-hover)]"
               >
-                Start a Project
+                {copy.header.startProject}
               </Link>
               <a
                 href={SITE_CONFIG.payOnlineUrl}
@@ -425,7 +545,7 @@ export default function Header() {
                     : "border-slate-900/15 text-slate-900"
                 )}
               >
-                <span>Pay Online</span>
+                <span>{copy.header.payOnline}</span>
                 <ArrowUpRight className="h-4 w-4" />
               </a>
             </div>

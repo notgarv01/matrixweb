@@ -92,7 +92,7 @@ export function StickyCurtainLayer({
         rafId = null;
         return;
       }
-      currentTx += diff * 0.16;
+      currentTx += diff * 0.22;
       inner.style.transform = `translate3d(${currentTx.toFixed(3)}%, 0, 0)`;
       rafId = requestAnimationFrame(tick);
     };
@@ -127,7 +127,7 @@ export function StickyCurtainLayer({
         isHorizontal && "md:-mt-[100vh]",
         !isHorizontal &&
           elevated &&
-          "rounded-t-[28px] shadow-[0_-24px_60px_rgba(2,6,23,0.22)] sm:rounded-t-[36px]",
+          "rounded-t-[28px] shadow-[0_-10px_28px_rgba(2,6,23,0.14)] sm:rounded-t-[36px]",
         !isHorizontal && className
       )}
     >
@@ -141,8 +141,8 @@ export function StickyCurtainLayer({
           className={cn(
             "w-full max-md:!transform-none",
             isLtr
-              ? "rounded-r-[28px] shadow-[24px_0_60px_rgba(2,6,23,0.45)] sm:rounded-r-[36px]"
-              : "rounded-l-[28px] shadow-[-24px_0_60px_rgba(2,6,23,0.45)] sm:rounded-l-[36px]",
+              ? "rounded-r-[28px] shadow-[12px_0_30px_rgba(2,6,23,0.28)] sm:rounded-r-[36px]"
+              : "rounded-l-[28px] shadow-[-12px_0_30px_rgba(2,6,23,0.28)] sm:rounded-l-[36px]",
             className
           )}
         >

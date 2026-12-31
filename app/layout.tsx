@@ -14,6 +14,7 @@ import SmoothScrollController from "@/components/motion/SmoothScrollController";
 import CursorSpotlight from "@/components/motion/CursorSpotlight";
 import { ThemeProvider } from "@/components/theme-provider";
 import { BrandPaletteProvider } from "@/lib/brand-palette";
+import { LanguageProvider } from "@/lib/language";
 import { cn } from "@/lib/utils";
 
 const bebasNeue = Bebas_Neue({
@@ -59,11 +60,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Matrix Web Infotech | Websites, Business Tools & Digital Marketing",
+    default: "Matrix Web Infotech | Website Development, Custom Software & Digital Marketing",
     template: "%s | Matrix Web Infotech",
   },
   description:
-    "Websites, online stores, internal business tools, and digital marketing built by our Udaipur team for practical business results.",
+    "Build a stronger digital presence with custom websites, online stores, business software, and digital marketing from Matrix Web Infotech, Udaipur.",
   keywords: [
     "Web Development Agency",
     "Business Software Tools",
@@ -72,9 +73,9 @@ export const metadata: Metadata = {
     "Matrix Web Infotech",
   ],
   openGraph: {
-    title: "Matrix Web Infotech | Websites, Business Tools & Digital Marketing",
+    title: "Matrix Web Infotech | Website Development, Custom Software & Digital Marketing",
     description:
-      "Company websites, online stores, custom CRM tools, and search marketing under one roof.",
+      "Websites, Software & Digital Growth. Built to Work Together.",
     type: "website",
     locale: "en_US",
   },
@@ -93,6 +94,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-brand-palette="classic"
       suppressHydrationWarning
       className={cn(
         "antialiased",
@@ -104,6 +106,11 @@ export default function RootLayout({
       )}
     >
       <body className="min-h-screen bg-background text-foreground selection:bg-primary/15 selection:text-primary">
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `document.documentElement.setAttribute("data-brand-palette","classic");if(location.pathname==="/")document.documentElement.setAttribute("data-intro-phase","preloader");`,
+          }}
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
@@ -111,20 +118,22 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <BrandPaletteProvider>
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
-            >
-              Skip to main content
-            </a>
-            <Header />
-            <SmoothScrollController />
-            <CursorSpotlight />
-            <main id="main-content" className="min-h-[calc(100vh-4rem)]">
-              {children}
-            </main>
-            <Footer />
-            <FloatingConcierge />
+            <LanguageProvider>
+              <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+              >
+                Skip to main content
+              </a>
+              <Header />
+              <SmoothScrollController />
+              <CursorSpotlight />
+              <main id="main-content" className="min-h-[calc(100vh-4rem)]">
+                {children}
+              </main>
+              <Footer />
+              <FloatingConcierge />
+            </LanguageProvider>
           </BrandPaletteProvider>
         </ThemeProvider>
       </body>

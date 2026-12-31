@@ -10,122 +10,118 @@ import {
   MessageCircle,
   Phone,
 } from "lucide-react";
-import { REGION_HUBS, SITE_CONFIG } from "@/lib/data";
+import { SITE_CONFIG } from "@/lib/data";
+import { useBrandPalette } from "@/lib/brand-palette";
+import { useLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 import { cn } from "@/lib/utils";
-
-const SOLUTION_LINKS = [
-  { label: "Web & Apps", href: "/services#web-engineering" },
-  { label: "Business Tools", href: "/services#enterprise-systems" },
-  { label: "Digital Growth", href: "/services#digital-engagement" },
-  { label: "IT Consulting", href: "/services#it-consulting" },
-];
-
-const COMPANY_LINKS = [
-  { label: "About Us", href: "/about" },
-  { label: "Services", href: "/services" },
-  { label: "Process", href: "/#process" },
-  { label: "Contact", href: "/contact" },
-];
 
 const WORDMARK_LETTERS = ["M", "a", "t", "r", "i", "x", "."];
 
 export default function Footer() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const { mode } = useBrandPalette();
+  const { lang } = useLanguage();
+  const copy = getCopy(lang);
+  const f = copy.footer;
+  const regions = copy.morphShowcase.regions;
+  const isMono = mode === "mono";
   const wrapperRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
+  const spotGlowRef = useRef<HTMLDivElement>(null);
+  const beamWideRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef({ x: 72, y: 38 });
   const currentRef = useRef({ x: 72, y: 38 });
   const rafRef = useRef<number | null>(null);
+  const footerSizeRef = useRef({ w: 1280, h: 900 });
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    const applyTransform = (xPct: number, yPct: number) => {
+      const { w, h } = footerSizeRef.current;
+      const xPx = (xPct / 100) * w;
+      const yPx = (yPct / 100) * h;
+      if (spotGlowRef.current) {
+        spotGlowRef.current.style.transform = `translate3d(${(xPx - 560).toFixed(1)}px, ${(yPx - 560).toFixed(1)}px, 0)`;
+      }
+      if (beamWideRef.current) {
+        beamWideRef.current.style.transform = `translate3d(${xPx.toFixed(1)}px, 0, 0) translateX(-50%) rotate(-28deg)`;
+      }
+    };
+
+    const measure = () => {
+      const el = footerRef.current;
+      if (!el) return;
+      footerSizeRef.current = {
+        w: el.clientWidth || window.innerWidth || 1280,
+        h: el.clientHeight || window.innerHeight || 900,
+      };
+      applyTransform(currentRef.current.x, currentRef.current.y);
+    };
+
+    measure();
+    window.addEventListener("resize", measure, { passive: true });
+    return () => window.removeEventListener("resize", measure);
+  }, []);
 
   useEffect(() => {
     const outer = wrapperRef.current;
     const inner = footerRef.current;
     if (!outer || !inner) return;
 
+    const setFooterCoverFlag = (covers: boolean, wiping: boolean) => {
+      const coverVal = covers ? "1" : "0";
+      const wipingVal = wiping ? "1" : "0";
+      let changed = false;
+      if (document.documentElement.dataset.footerCovers !== coverVal) {
+        document.documentElement.dataset.footerCovers = coverVal;
+        changed = true;
+      }
+      if (document.documentElement.dataset.footerWiping !== wipingVal) {
+        document.documentElement.dataset.footerWiping = wipingVal;
+        changed = true;
+      }
+      if (changed) {
+        window.dispatchEvent(new Event("matrix:footer-cover-change"));
+      }
+    };
+
+    /* Horizontal footer wipe temporarily commented out — render vertically
     if (!isHome) {
       inner.style.transform = "translate3d(0, 0, 0)";
       inner.style.pointerEvents = "auto";
+      setFooterCoverFlag(false, false);
       return;
     }
 
     let scrollRaf: number | null = null;
-    let currentTx = 100;
-    let targetTx = 100;
-    let initialized = false;
-
-    const computeTarget = () => {
-      if (window.innerWidth < 768) {
-        currentTx = 0;
-        targetTx = 0;
-        inner.style.transform = "translate3d(0, 0, 0)";
-        inner.style.pointerEvents = "auto";
-        return false;
-      }
-      const vh = window.innerHeight || 1;
-      const rect = outer.getBoundingClientRect();
-      const runway = Math.max(1, vh * 0.55);
-      const raw = rect.top > 0 ? 0 : Math.min(1, Math.max(0, -rect.top / runway));
-      const eased = 1 - Math.pow(1 - raw, 3);
-      targetTx = (1 - eased) * 100;
-      if (!initialized) {
-        currentTx = targetTx;
-        initialized = true;
-      }
-      inner.style.pointerEvents = raw > 0.05 ? "auto" : "none";
-      return true;
-    };
-
-    const tickWipe = () => {
-      if (!computeTarget()) {
-        scrollRaf = null;
-        return;
-      }
-      const diff = targetTx - currentTx;
-      if (Math.abs(diff) < 0.05) {
-        currentTx = targetTx;
-        inner.style.transform = `translate3d(${currentTx.toFixed(3)}%, 0, 0)`;
-        scrollRaf = null;
-        return;
-      }
-      currentTx += diff * 0.14;
-      inner.style.transform = `translate3d(${currentTx.toFixed(3)}%, 0, 0)`;
-      scrollRaf = requestAnimationFrame(tickWipe);
-    };
-
-    const onScroll = () => {
-      if (scrollRaf === null) {
-        scrollRaf = requestAnimationFrame(tickWipe);
-      }
-    };
-
-    tickWipe();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
-    };
+    ...
+    */
+    inner.style.transform = "translate3d(0, 0, 0)";
+    inner.style.pointerEvents = "auto";
+    setFooterCoverFlag(false, false);
+    return;
   }, [isHome]);
 
   const startLerp = () => {
     if (rafRef.current !== null) return;
     const tick = () => {
-      const el = footerRef.current;
-      if (!el) {
-        rafRef.current = null;
-        return;
-      }
       const dx = targetRef.current.x - currentRef.current.x;
       const dy = targetRef.current.y - currentRef.current.y;
-      currentRef.current.x += dx * 0.025;
-      currentRef.current.y += dy * 0.025;
+      currentRef.current.x += dx * 0.04;
+      currentRef.current.y += dy * 0.04;
 
-      el.style.setProperty("--beam-x", `${currentRef.current.x.toFixed(2)}%`);
-      el.style.setProperty("--beam-y", `${currentRef.current.y.toFixed(2)}%`);
+      const { w, h } = footerSizeRef.current;
+      const xPx = (currentRef.current.x / 100) * w;
+      const yPx = (currentRef.current.y / 100) * h;
+
+      if (spotGlowRef.current) {
+        spotGlowRef.current.style.transform = `translate3d(${(xPx - 560).toFixed(1)}px, ${(yPx - 560).toFixed(1)}px, 0)`;
+      }
+      if (beamWideRef.current) {
+        beamWideRef.current.style.transform = `translate3d(${xPx.toFixed(1)}px, 0, 0) translateX(-50%) rotate(-28deg)`;
+      }
 
       if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) {
         rafRef.current = requestAnimationFrame(tick);
@@ -140,6 +136,7 @@ export default function Footer() {
     const el = footerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    footerSizeRef.current = { w: rect.width, h: rect.height };
     targetRef.current.x = ((e.clientX - rect.left) / rect.width) * 100;
     targetRef.current.y = ((e.clientY - rect.top) / rect.height) * 100;
     startLerp();
@@ -155,78 +152,64 @@ export default function Footer() {
     <div
       ref={wrapperRef}
       className={cn(
-        "relative z-[80] overflow-x-clip",
-        isHome && "md:-mt-[155vh] md:min-h-[155vh]"
+        "relative z-[80] overflow-x-clip"
+        /* Horizontal footer wipe temporarily commented out:
+        isHome && "pointer-events-none md:-mt-[155vh] md:min-h-[155vh]"
+        */
       )}
     >
       <footer
         ref={footerRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        style={
-          {
-            "--beam-x": "72%",
-            "--beam-y": "38%",
-            willChange: isHome ? "transform" : undefined,
-          } as React.CSSProperties
-        }
+        style={{
+          /* Horizontal wipe transform temporarily disabled:
+          willChange: isHome ? "transform" : undefined,
+          */
+        }}
         className={cn(
-          "relative overflow-hidden border-t border-white/[0.08] bg-[#040712] text-slate-300",
+          "relative overflow-hidden border-t border-white/[0.08] text-slate-300",
+          isMono ? "bg-[#050505]" : "bg-[#040712]"
+          /* Horizontal footer wipe rounded-left temporarily commented out:
           isHome &&
-            "max-md:!transform-none md:sticky md:top-0 md:flex md:min-h-screen md:flex-col md:justify-between md:rounded-l-[36px] md:shadow-[-24px_0_60px_rgba(2,6,23,0.45)]"
+            "max-md:!transform-none md:sticky md:top-0 md:flex md:min-h-screen md:flex-col md:justify-between md:rounded-l-[36px] md:border-l md:border-white/[0.08]"
+          */
         )}
       >
-      {/* Subtle fluted vertical glass backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-60"
-        style={{
-          backgroundImage:
-            "repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 48px), linear-gradient(180deg, var(--footer-backdrop-tint) 0%, rgba(4, 7, 18, 0.96) 100%)",
-        }}
-      />
-
-      {/* Ambient top radiance */}
+      {/* Unified fluted backdrop + top ambient radiance (single layer) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            "radial-gradient(ellipse 85% 55% at 50% -5%, var(--footer-glow-top), transparent 72%)",
+          backgroundImage: isMono
+            ? "radial-gradient(ellipse 85% 55% at 50% -5%, var(--footer-glow-top), transparent 72%), repeating-linear-gradient(90deg, rgba(255,255,255,0.011) 0px, rgba(255,255,255,0.011) 1px, transparent 1px, transparent 48px), linear-gradient(180deg, var(--footer-backdrop-tint) 0%, rgba(5, 5, 5, 0.96) 100%)"
+            : "radial-gradient(ellipse 85% 55% at 50% -5%, var(--footer-glow-top), transparent 72%), repeating-linear-gradient(90deg, rgba(255,255,255,0.011) 0px, rgba(255,255,255,0.011) 1px, transparent 1px, transparent 48px), linear-gradient(180deg, var(--footer-backdrop-tint) 0%, rgba(4, 7, 18, 0.96) 100%)",
         }}
       />
 
       {/* Interactive pointer spotlight glow */}
       <div
+        ref={spotGlowRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        className="pointer-events-none absolute top-0 left-0 h-[1120px] w-[1120px]"
         style={{
+          transform: "translate3d(360px, -218px, 0)",
+          willChange: "transform",
           background:
-            "radial-gradient(560px circle at var(--beam-x) var(--beam-y), var(--footer-beam-primary), var(--footer-beam-soft) 45%, transparent 75%)",
+            "radial-gradient(circle at center, var(--footer-beam-primary) 0%, var(--footer-beam-soft) 45%, transparent 72%)",
         }}
       />
 
-      {/* Cursor-following diagonal light beam shaft */}
+      {/* Cursor-following diagonal light beam shaft (single mask-free volumetric ellipse) */}
       <div
+        ref={beamWideRef}
         aria-hidden="true"
-        className="pointer-events-none absolute -top-[30%] h-[175%] w-[280px] sm:w-[380px]"
+        className="pointer-events-none absolute -top-[30%] left-0 h-[175%] w-[360px] sm:w-[460px]"
         style={{
-          left: "var(--beam-x)",
-          transform: "translate3d(-50%, 0, 0) rotate(-28deg)",
-          background:
-            "linear-gradient(90deg, transparent 0%, var(--footer-beam-soft) 20%, var(--footer-beam-primary) 50%, var(--footer-beam-soft) 80%, transparent 100%)",
-          filter: "blur(24px)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-[28%] h-[170%] w-[100px] sm:w-[140px]"
-        style={{
-          left: "var(--beam-x)",
-          transform: "translate3d(-50%, 0, 0) rotate(-28deg)",
-          background:
-            "linear-gradient(90deg, transparent 0%, var(--footer-beam-core) 50%, transparent 100%)",
-          filter: "blur(12px)",
+          transform: "translate3d(921px, 0, 0) translateX(-50%) rotate(-28deg)",
+          willChange: "transform",
+          backgroundImage:
+            "radial-gradient(ellipse 18% 44% at 50% 50%, var(--footer-beam-core) 0%, transparent 72%), radial-gradient(ellipse 48% 46% at 50% 50%, var(--footer-beam-primary) 0%, var(--footer-beam-soft) 46%, transparent 74%)",
         }}
       />
 
@@ -263,7 +246,7 @@ export default function Footer() {
                 href={`mailto:${SITE_CONFIG.email}`}
                 aria-label="Email Matrix Web Infotech"
                 title={SITE_CONFIG.email}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-slate-300 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.06] text-slate-300 transition-[transform,colors,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
               >
                 <Mail className="h-4 w-4" />
               </a>
@@ -271,7 +254,7 @@ export default function Footer() {
                 href={`tel:${SITE_CONFIG.salesPhone}`}
                 aria-label="Call Matrix Web Infotech"
                 title={SITE_CONFIG.salesPhone}
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-slate-300 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.06] text-slate-300 transition-[transform,colors,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
               >
                 <Phone className="h-4 w-4" />
               </a>
@@ -281,7 +264,7 @@ export default function Footer() {
                 rel="noopener noreferrer"
                 aria-label="WhatsApp Matrix Web Infotech"
                 title="WhatsApp Us"
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-slate-300 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.06] text-slate-300 transition-[transform,colors,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
               >
                 <MessageCircle className="h-4 w-4" />
               </a>
@@ -291,29 +274,14 @@ export default function Footer() {
                 rel="noopener noreferrer"
                 aria-label="Pay Online"
                 title="Pay Online"
-                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.04] text-slate-300 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.06] text-slate-300 transition-[transform,colors,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-pill-border)] hover:bg-[var(--brand-pill-bg)] hover:text-white"
               >
                 <CreditCard className="h-4 w-4" />
               </a>
             </div>
 
             <div className="mt-6 space-y-1.5 text-[14px] leading-relaxed text-slate-400">
-              <p>
-                Built in{" "}
-                <span className="font-medium text-slate-200">
-                  {SITE_CONFIG.address}
-                </span>{" "}
-                since 2014
-              </p>
-              <p>
-                Websites, custom CRM tools &amp;{" "}
-                <Link
-                  href="/services"
-                  className="font-medium text-slate-200 transition-colors hover:text-white"
-                >
-                  digital growth
-                </Link>
-              </p>
+              <p>{f.brandDesc}</p>
               <p className="pt-1 font-mono text-xs text-slate-400/80">
                 <a
                   href={`mailto:${SITE_CONFIG.email}`}
@@ -335,9 +303,9 @@ export default function Footer() {
           {/* Right Link Columns */}
           <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-7">
             <div>
-              <h3 className="font-sans text-[13px] font-medium tracking-wide text-[var(--footer-accent)]">
-                Our Solutions
-              </h3>
+              <h2 className="font-sans text-[13px] font-medium tracking-normal text-[var(--footer-accent)]">
+                {f.solutionsTitle}
+              </h2>
               <div
                 className="mt-3 h-px w-full"
                 style={{
@@ -346,7 +314,7 @@ export default function Footer() {
                 }}
               />
               <ul className="mt-6 space-y-3 text-[15px]">
-                {SOLUTION_LINKS.map((item) => (
+                {f.solutionsLinks.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}
@@ -360,9 +328,9 @@ export default function Footer() {
             </div>
 
             <div>
-              <h3 className="font-sans text-[13px] font-medium tracking-wide text-[var(--footer-accent)]">
-                Company
-              </h3>
+              <h2 className="font-sans text-[13px] font-medium tracking-normal text-[var(--footer-accent)]">
+                {f.companyTitle}
+              </h2>
               <div
                 className="mt-3 h-px w-full"
                 style={{
@@ -371,7 +339,7 @@ export default function Footer() {
                 }}
               />
               <ul className="mt-6 space-y-3 text-[15px]">
-                {COMPANY_LINKS.map((item) => (
+                {f.companyLinks.map((item) => (
                   <li key={item.href}>
                     <Link
                       href={item.href}
@@ -388,7 +356,7 @@ export default function Footer() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-slate-300/90 transition-colors hover:text-white"
                   >
-                    <span>Pay Online</span>
+                    <span>{f.payOnline}</span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-[var(--footer-accent)]" />
                   </a>
                 </li>
@@ -396,9 +364,9 @@ export default function Footer() {
             </div>
 
             <div className="col-span-2 sm:col-span-1">
-              <h3 className="font-sans text-[13px] font-medium tracking-wide text-[var(--footer-accent)]">
-                Global Delivery
-              </h3>
+              <h2 className="font-sans text-[13px] font-medium tracking-normal text-[var(--footer-accent)]">
+                {f.regionsTitle}
+              </h2>
               <div
                 className="mt-3 h-px w-full"
                 style={{
@@ -407,12 +375,12 @@ export default function Footer() {
                 }}
               />
               <ul className="mt-6 space-y-3 text-[14px]">
-                {REGION_HUBS.map((hub) => (
+                {regions.map((hub) => (
                   <li key={hub.region} className="text-slate-400">
                     <span className="font-medium text-slate-200">
                       {hub.region}
                     </span>{" "}
-                    · {hub.city}
+                    — {hub.city}
                   </li>
                 ))}
               </ul>
@@ -459,7 +427,7 @@ export default function Footer() {
                 <span
                   key={`${char}-${idx}`}
                   onMouseEnter={() => setHoveredIdx(idx)}
-                  className="relative inline-block cursor-default transition-all duration-[850ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+                  className="relative inline-block cursor-default transition-[transform,filter] duration-[850ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
                   style={{
                     zIndex: isHovered ? 20 : isNeighbor ? 10 : 1,
                     transform,
@@ -482,7 +450,11 @@ export default function Footer() {
         {/* Bottom edge fade for clean crop */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#040712] via-[#040712]/55 to-transparent"
+          className={
+            isMono
+              ? "pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#050505] via-[#050505]/55 to-transparent"
+              : "pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#040712] via-[#040712]/55 to-transparent"
+          }
         />
       </div>
       </footer>

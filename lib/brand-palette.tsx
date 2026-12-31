@@ -9,7 +9,14 @@ import {
   type ReactNode,
 } from "react";
 
-export type BrandPaletteMode = "logo" | "classic";
+export type BrandPaletteMode = "mono" | "logo" | "classic";
+
+export const MONO_BRAND_SWATCHES = {
+  black: "#09090B",
+  white: "#FFFFFF",
+  accentLight: "#2563EB",
+  accentDark: "#3B82F6",
+} as const;
 
 export const LOGO_BRAND_SWATCHES = {
   gold: "#F9AB19",
@@ -21,9 +28,13 @@ export const LOGO_BRAND_SWATCHES = {
   cyanAaLight: "#007CB8",
 } as const;
 
-const STORAGE_KEY = "matrix-brand-palette";
+const STORAGE_KEY = "matrix-brand-palette-v2";
 
-let memoryPalette: BrandPaletteMode = "logo";
+function isPaletteMode(val: string | null): val is BrandPaletteMode {
+  return val === "mono" || val === "logo" || val === "classic";
+}
+
+let memoryPalette: BrandPaletteMode = "classic";
 const listeners = new Set<() => void>();
 
 function applyDomAttribute(mode: BrandPaletteMode) {
@@ -33,11 +44,13 @@ function applyDomAttribute(mode: BrandPaletteMode) {
 }
 
 function setPaletteStore(next: BrandPaletteMode, persist = true) {
-  memoryPalette = next;
-  applyDomAttribute(next);
+  // Theme toggle temporarily commented out — lock active theme to "classic"
+  const activeMode: BrandPaletteMode = next === "classic" ? next : "classic";
+  memoryPalette = activeMode;
+  applyDomAttribute(activeMode);
   if (persist && typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      window.localStorage.setItem(STORAGE_KEY, activeMode);
     } catch {
       // Ignore storage access errors
     }
@@ -57,7 +70,7 @@ function getSnapshot(): BrandPaletteMode {
 }
 
 function getServerSnapshot(): BrandPaletteMode {
-  return "logo";
+  return "classic";
 }
 
 interface BrandPaletteContextValue {
@@ -67,7 +80,7 @@ interface BrandPaletteContextValue {
 }
 
 const BrandPaletteContext = createContext<BrandPaletteContextValue>({
-  mode: "logo",
+  mode: "classic",
   setMode: () => {},
   toggleMode: () => {},
 });
@@ -76,20 +89,22 @@ export function BrandPaletteProvider({ children }: { children: ReactNode }) {
   const mode = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    let initial: BrandPaletteMode = "logo";
+    /* Theme toggle temporarily commented out — restore saved theme check when re-enabling
+    let initial: BrandPaletteMode = "mono";
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "classic" || saved === "logo") {
+      if (isPaletteMode(saved)) {
         initial = saved;
       }
     } catch {
       // Ignore storage access errors
     }
-    setPaletteStore(initial, false);
+    */
+    setPaletteStore("classic", false);
 
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && (e.newValue === "logo" || e.newValue === "classic")) {
-        setPaletteStore(e.newValue, false);
+      if (e.key === STORAGE_KEY && isPaletteMode(e.newValue)) {
+        setPaletteStore("classic", false);
       }
     };
     window.addEventListener("storage", onStorage);
@@ -97,11 +112,17 @@ export function BrandPaletteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMode = useCallback((next: BrandPaletteMode) => {
-    setPaletteStore(next, true);
+    void next;
+    setPaletteStore("classic", true);
   }, []);
 
   const toggleMode = useCallback(() => {
-    setPaletteStore(memoryPalette === "logo" ? "classic" : "logo", true);
+    /* Theme toggle temporarily commented out:
+    const idx = VALID_MODES.indexOf(memoryPalette);
+    const next = VALID_MODES[(idx + 1) % VALID_MODES.length] ?? "mono";
+    setPaletteStore(next, true);
+    */
+    setPaletteStore("classic", true);
   }, []);
 
   return (

@@ -15,6 +15,8 @@ import {
   useSpring,
   type MotionValue,
 } from "motion/react";
+import { useLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 
 function PartnerFacebook() {
   return (
@@ -225,10 +227,10 @@ function PartnerOrbitCard({
 
       const theta = CENTER_THETA_START + p * CENTER_THETA_RATE - rank * ORBIT_THETA_STEP;
 
-      const rx = Math.min(390, Math.max(125, gridSize.width * 0.5));
+      const rx = Math.min(340, Math.max(110, gridSize.width * 0.44));
       const tiltY = Math.min(64, Math.max(40, vh * 0.08));
 
-      const orbitWorldX = -rx * Math.cos(theta);
+      const orbitWorldX = -rx * Math.cos(theta) + 28;
       const orbitWorldY = Math.sin(theta) * tiltY - 0.14 * orbitWorldX + 12;
 
       const depthNorm = (-Math.sin(theta) + 1) * 0.5;
@@ -296,7 +298,10 @@ function PartnerOrbitCard({
       }
       className="relative h-24 sm:h-28"
     >
-      <div className="flex h-full w-full items-center justify-center rounded-2xl border border-slate-200/90 bg-slate-50/90 px-4 shadow-xs transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-md sm:px-5">
+      <div
+        data-partner-logo="true"
+        className="flex h-full w-full items-center justify-center rounded-2xl border border-slate-200/90 bg-white px-4 shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:px-5"
+      >
         {item.node}
       </div>
     </motion.div>
@@ -304,6 +309,8 @@ function PartnerOrbitCard({
 }
 
 export default function PartnersSection() {
+  const { lang } = useLanguage();
+  const partnersCopy = getCopy(lang).partners;
   const sectionRef = useRef<HTMLElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -312,9 +319,9 @@ export default function PartnersSection() {
 
   const rawProgress = useMotionValue(0);
   const smoothProgress = useSpring(rawProgress, {
-    stiffness: 155,
-    damping: 24,
-    mass: 0.38,
+    stiffness: 195,
+    damping: 26,
+    mass: 0.34,
   });
   const layoutTick = useMotionValue(0);
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -330,22 +337,37 @@ export default function PartnersSection() {
 
     let rafId = 0;
 
-    const measureSlots = () => {
+    const measureSlotsAndProgress = () => {
+      // Batch ALL layout reads before ANY MotionValue writes so Chromium never forces a sync reflow
+      const vh = window.innerHeight || 800;
+      const rect = sectionEl.getBoundingClientRect();
       const gw = gridEl.offsetWidth || 760;
       const gh = gridEl.offsetHeight || 240;
       const cx = gw / 2;
       const cy = gh / 2;
-      gridSizeRef.current = { width: gw, height: gh };
 
+      const nextOffsets: Point2D[] = [];
       PARTNERS.forEach((_, idx) => {
         const node = cardRefs.current[idx];
         if (!node) return;
-        slotOffsetsRef.current[idx] = {
+        nextOffsets[idx] = {
           x: node.offsetLeft + node.offsetWidth / 2 - cx,
           y: node.offsetTop + node.offsetHeight / 2 - cy,
         };
       });
 
+      const isTallRunway = rect.height > vh * 1.15;
+      const startTop = isTallRunway ? vh * 0.76 : vh * 0.92;
+      const endTop = isTallRunway ? -(rect.height - vh) * 0.88 : vh * 0.08;
+      const range = Math.max(260, startTop - endTop);
+      const nextProgress = Math.min(1, Math.max(0, (startTop - rect.top) / range));
+
+      // Now apply writes
+      gridSizeRef.current = { width: gw, height: gh };
+      nextOffsets.forEach((pt, idx) => {
+        if (pt) slotOffsetsRef.current[idx] = pt;
+      });
+      rawProgress.set(nextProgress);
       layoutTick.set(layoutTick.get() + 1);
     };
 
@@ -368,19 +390,22 @@ export default function PartnersSection() {
     };
 
     const ro = new ResizeObserver(() => {
-      measureSlots();
-      onScrollOrResize();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        measureSlotsAndProgress();
+      });
     });
     ro.observe(gridEl);
     ro.observe(sectionEl);
 
-    measureSlots();
-    updateProgress();
+    const initRaf = window.requestAnimationFrame(measureSlotsAndProgress);
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize, { passive: true });
 
     return () => {
       ro.disconnect();
+      window.cancelAnimationFrame(initRaf);
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
@@ -398,17 +423,16 @@ export default function PartnersSection() {
           {/* Left Copy */}
           <div className="relative z-10 lg:col-span-4">
             <p className="font-mono text-xs font-semibold tracking-wider text-[var(--brand-light-primary)] uppercase">
-              Partnership
+              {partnersCopy.eyebrow}
             </p>
             <h2 className="mt-2 font-display text-4xl tracking-wide text-slate-900 uppercase sm:text-5xl">
-              Official Platform{" "}
+              {partnersCopy.headlinePrefix}{" "}
               <span className="font-editorial font-normal tracking-normal text-[var(--brand-light-primary)] lowercase italic">
-                Partners
+                {partnersCopy.headlineAccent}
               </span>
             </h2>
             <p className="mt-3 font-grotesk text-sm leading-relaxed text-slate-600">
-              Our Udaipur team brings together certified engineers and digital
-              marketing specialists across major commerce and ad networks.
+              {partnersCopy.description}
             </p>
             <div className="mt-5 flex items-center gap-1.5" aria-hidden="true">
               <span className="h-1 w-6 rounded-full bg-[var(--brand-light-warm)]" />

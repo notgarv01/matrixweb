@@ -17,24 +17,33 @@ export default function CursorSpotlight() {
     let cy = sy;
     let rafId = 0;
 
+    const loop = () => {
+      rafId = 0;
+      const dx = sx - cx;
+      const dy = sy - cy;
+      cx += dx * 0.14;
+      cy += dy * 0.14;
+      spot.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+
+      if (Math.abs(dx) > 0.35 || Math.abs(dy) > 0.35) {
+        rafId = requestAnimationFrame(loop);
+      }
+    };
+
     const onMove = (e: MouseEvent) => {
       sx = e.clientX;
       sy = e.clientY;
+      if (!rafId) {
+        rafId = requestAnimationFrame(loop);
+      }
     };
 
-    const loop = () => {
-      cx += (sx - cx) * 0.12;
-      cy += (sy - cy) * 0.12;
-      spot.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
-      rafId = requestAnimationFrame(loop);
-    };
-
+    spot.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
     window.addEventListener("mousemove", onMove, { passive: true });
-    rafId = requestAnimationFrame(loop);
 
     return () => {
       window.removeEventListener("mousemove", onMove);
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, []);
 

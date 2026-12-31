@@ -75,31 +75,31 @@
   --brand-cyan-bg: rgba(48, 187, 251, 0.12);
   --brand-cyan-border: rgba(48, 187, 251, 0.34);
 
-  /* Footer tokens (Logo Palette) */
-  --footer-accent: #f9ab19;
-  --footer-divider-start: rgba(245, 32, 41, 0.58);
+  /* Footer tokens (Logo Palette: Midnight Navy + Logo Cyan #2AA4DD base, subtle Crimson #EC1D3D & Gold #F9AB19 accents) */
+  --footer-accent: #30bbfb;
+  --footer-divider-start: rgba(42, 164, 221, 0.52);
   --footer-divider-mid: rgba(249, 171, 25, 0.28);
-  --footer-backdrop-tint: rgba(28, 14, 24, 0.44);
-  --footer-glow-top: rgba(245, 32, 41, 0.22);
-  --footer-beam-primary: rgba(249, 171, 25, 0.2);
-  --footer-beam-soft: rgba(245, 32, 41, 0.12);
-  --footer-beam-core: rgba(48, 187, 251, 0.26);
-  --footer-letter-idle-top: rgba(249, 171, 25, 0.72);
-  --footer-letter-idle-mid: rgba(236, 29, 61, 0.48);
-  --footer-letter-idle-bot: rgba(42, 164, 221, 0.14);
-  --footer-letter-near-top: rgba(255, 204, 77, 0.92);
-  --footer-letter-near-mid: rgba(245, 32, 41, 0.68);
-  --footer-letter-near-bot: rgba(48, 187, 251, 0.24);
-  --footer-letter-hot-top: rgba(255, 244, 214, 1);
-  --footer-letter-hot-mid: rgba(249, 171, 25, 0.95);
-  --footer-letter-hot-bot: rgba(236, 29, 61, 0.38);
-  --footer-letter-shadow: rgba(249, 171, 25, 0.48);
+  --footer-backdrop-tint: rgba(10, 22, 42, 0.44);
+  --footer-glow-top: rgba(42, 164, 221, 0.22);
+  --footer-beam-primary: rgba(42, 164, 221, 0.2);
+  --footer-beam-soft: rgba(48, 187, 251, 0.08);
+  --footer-beam-core: rgba(186, 232, 255, 0.28);
+  --footer-letter-idle-top: rgba(48, 187, 251, 0.72);
+  --footer-letter-idle-mid: rgba(42, 164, 221, 0.42);
+  --footer-letter-idle-bot: rgba(15, 23, 42, 0.16);
+  --footer-letter-near-top: rgba(145, 224, 255, 0.9);
+  --footer-letter-near-mid: rgba(42, 164, 221, 0.62);
+  --footer-letter-near-bot: rgba(236, 29, 61, 0.2);
+  --footer-letter-hot-top: rgba(255, 255, 255, 1);
+  --footer-letter-hot-mid: rgba(48, 187, 251, 0.94);
+  --footer-letter-hot-bot: rgba(249, 171, 25, 0.34);
+  --footer-letter-shadow: rgba(42, 164, 221, 0.48);
 
-  /* Browser Scrollbar (Logo Palette) */
+  /* Browser Scrollbar (Clean understated architectural dark pill — zero rainbow) */
   --scrollbar-track: #04060a;
-  --scrollbar-thumb: linear-gradient(180deg, #f9ab19 0%, #f52029 52%, #2aa4dd 100%);
-  --scrollbar-thumb-hover: linear-gradient(180deg, #ffb91b 0%, #ff3b45 52%, #30bbfb 100%);
-  --scrollbar-thumb-firefox: #ec1d3d;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.26);
+  --scrollbar-thumb-hover: rgba(42, 164, 221, 0.62);
+  --scrollbar-thumb-firefox: #334155;
 }
 
 :root[data-brand-palette="classic"] {
@@ -144,11 +144,90 @@
   --footer-letter-hot-bot: rgba(36, 68, 165, 0.34);
   --footer-letter-shadow: rgba(79, 128, 255, 0.45);
 
-  /* Browser Scrollbar (Classic Palette) */
+  /* Browser Scrollbar (Classic Palette — clean slate pill + subtle sky hover) */
   --scrollbar-track: #04060a;
-  --scrollbar-thumb: linear-gradient(180deg, #38bdf8 0%, #0b74b0 55%, #4d7cff 100%);
-  --scrollbar-thumb-hover: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 55%, #6ea2ff 100%);
-  --scrollbar-thumb-firefox: #0b74b0;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.26);
+  --scrollbar-thumb-hover: rgba(56, 189, 248, 0.6);
+  --scrollbar-thumb-firefox: #334155;
+}
+
+:root[data-brand-palette="mono"] {
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #fafafa;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #09090b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #eff6ff;
+  --accent-foreground: #1e40af;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #2563eb;
+
+  /* Monochrome Black & White Palette + Single Cobalt Blue Minor Accent */
+  --brand-light-primary: #2563eb;
+  --brand-light-primary-hover: #1d4ed8;
+  --brand-light-secondary: #52525b;
+  --brand-light-warm: #09090b;
+  --brand-dark-accent: #3b82f6;
+  --brand-dark-accent-hover: #60a5fa;
+  --brand-dark-accent-ink: #050505;
+  --brand-dark-secondary: #e4e4e7;
+  --brand-dark-red: #3b82f6;
+  --brand-dark-red-text: #60a5fa;
+  --brand-pill-bg: rgba(59, 130, 246, 0.12);
+  --brand-pill-border: rgba(59, 130, 246, 0.36);
+  --brand-cyan-bg: rgba(255, 255, 255, 0.08);
+  --brand-cyan-border: rgba(255, 255, 255, 0.22);
+
+  /* Footer tokens (Monochrome Obsidian + Crisp Silver Beam + Single Blue Minor Hover Glint) */
+  --footer-accent: #3b82f6;
+  --footer-divider-start: rgba(255, 255, 255, 0.46);
+  --footer-divider-mid: rgba(59, 130, 246, 0.36);
+  --footer-backdrop-tint: rgba(24, 24, 27, 0.38);
+  --footer-glow-top: rgba(255, 255, 255, 0.11);
+  --footer-beam-primary: rgba(255, 255, 255, 0.15);
+  --footer-beam-soft: rgba(255, 255, 255, 0.05);
+  --footer-beam-core: rgba(255, 255, 255, 0.34);
+  --footer-letter-idle-top: rgba(255, 255, 255, 0.72);
+  --footer-letter-idle-mid: rgba(161, 161, 170, 0.36);
+  --footer-letter-idle-bot: rgba(24, 24, 27, 0.14);
+  --footer-letter-near-top: rgba(255, 255, 255, 0.92);
+  --footer-letter-near-mid: rgba(212, 212, 216, 0.58);
+  --footer-letter-near-bot: rgba(59, 130, 246, 0.22);
+  --footer-letter-hot-top: rgba(255, 255, 255, 1);
+  --footer-letter-hot-mid: rgba(244, 244, 245, 0.92);
+  --footer-letter-hot-bot: rgba(59, 130, 246, 0.42);
+  --footer-letter-shadow: rgba(59, 130, 246, 0.42);
+
+  /* Browser Scrollbar (Monochrome Charcoal + Blue Hover) */
+  --scrollbar-track: #050505;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
+  --scrollbar-thumb-hover: rgba(59, 130, 246, 0.72);
+  --scrollbar-thumb-firefox: #3f3f46;
+}
+
+/* Monochrome mode desaturation for third-party partner badges while keeping Matrix logos & showcase images full-color */
+html[data-brand-palette="mono"] [data-partner-logo="true"] {
+  filter: grayscale(1) contrast(1.06);
+}
+
+html[data-brand-palette="mono"] .mono-surface-dark {
+  background-color: #050505 !important;
+}
+
+html[data-brand-palette="mono"] .mono-surface-card {
+  background-color: #0b0b0d !important;
+}
+
+html[data-brand-palette="mono"] .mono-surface-light {
+  background-color: #fafafa !important;
 }
 
 .dark {
@@ -178,6 +257,7 @@
   }
   html {
     scroll-behavior: auto;
+    overflow-x: clip;
   }
   html.lenis,
   html.lenis body {
@@ -189,6 +269,7 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-grotesk);
+    overflow-x: clip;
   }
   h1,
   h2 {
@@ -334,11 +415,15 @@
   }
 }
 
-/* Hide header & floating AI concierge while full-screen preloader or intro drop is active */
+/* Hide header & floating AI concierge until full intro tear & Route 66 dissolve complete */
 html[data-intro-phase="preloader"] header,
 html[data-intro-phase="preloader"] [data-concierge="true"],
 html[data-intro-phase="dropping"] header,
-html[data-intro-phase="dropping"] [data-concierge="true"] {
+html[data-intro-phase="dropping"] [data-concierge="true"],
+html[data-intro-phase="ripping"] header,
+html[data-intro-phase="ripping"] [data-concierge="true"],
+html[data-intro-phase="vanish"] header,
+html[data-intro-phase="vanish"] [data-concierge="true"] {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -347,12 +432,12 @@ html[data-intro-phase="dropping"] [data-concierge="true"] {
   html {
     scroll-behavior: auto;
   }
-  html.lenis,
-  html.lenis body {
-    height: auto;
-  }
-  .lenis.lenis-smooth {
-    scroll-behavior: auto !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
   .animate-marquee,
   .animate-blur-in,

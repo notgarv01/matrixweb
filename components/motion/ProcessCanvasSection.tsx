@@ -10,6 +10,8 @@ import {
   Maximize2,
   X,
 } from "lucide-react";
+import { useLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 
 interface SimpleStage {
   number: string;
@@ -17,60 +19,60 @@ interface SimpleStage {
   cadence: string;
   shortLine: string;
   image: string;
-  deliverables: string[];
+  deliverables: readonly string[];
 }
 
 const SIMPLE_STAGES: SimpleStage[] = [
   {
     number: "01",
-    title: "We Plan",
+    title: "Discovery & Audit",
     cadence: "Week 1",
     shortLine:
-      "A quick call to understand your business, what your customers ask for, and a clear step-by-step plan.",
+      "Start with a 30-minute call to map bottlenecks, audit your current stack, and lock the delivery schedule.",
     image: "/images/legacy/header.jpg",
     deliverables: [
-      "Understand what your business needs",
-      "Check your old site",
-      "Clear plan & timeline",
+      "Map current bottlenecks",
+      "Inspect existing site analytics",
+      "Written milestone schedule",
     ],
   },
   {
     number: "02",
-    title: "We Design",
+    title: "Clickable Prototype",
     cadence: "Week 2",
     shortLine:
-      "Clean pages easy to tap on any phone, paired with a live preview link you approve before coding.",
+      "Design mobile-first screens you can click through on a staging link before any frontend code starts.",
     image: "/images/legacy/graphic-designerp.jpg",
     deliverables: [
-      "Clean pages easy on phone",
-      "Right colors & buttons",
-      "Live preview to test",
+      "Tap-tested phone layouts",
+      "Brand palette & contrast check",
+      "Interactive staging link",
     ],
   },
   {
     number: "03",
-    title: "We Build",
+    title: "Engineering Sprint",
     cadence: "Weeks 2 - 4",
     shortLine:
-      "Fast website, online store, and work tools like leads, billing, and WhatsApp tested on every screen.",
+      "Ship production pages, checkout flows, and WhatsApp lead routing after cross-device testing.",
     image: "/images/legacy/Slider-1.jpg",
     deliverables: [
-      "Fast website & smooth motion",
-      "Leads, billing & WhatsApp sync",
-      "Tested on every screen",
+      "Production frontend & APIs",
+      "Lead capture & invoice webhooks",
+      "Browser & mobile QA pass",
     ],
   },
   {
     number: "04",
-    title: "We Grow",
+    title: "Launch & Growth",
     cadence: "Ongoing",
     shortLine:
-      "Safe launch, Google search and ads setup, daily backups, and fast 24/7 help on call or WhatsApp.",
+      "Go live with DNS monitoring, search indexing, offsite backups, and direct developer support.",
     image: "/images/legacy/Digital-Marketing.jpg",
     deliverables: [
-      "Safe launch",
-      "Google search & ads setup",
-      "Daily backups & fast help",
+      "Zero-downtime cutover",
+      "Search console & campaign tracking",
+      "Offsite backups & call desk",
     ],
   },
 ];
@@ -85,15 +87,27 @@ function clamp(v: number, min: number, max: number) {
 }
 
 export function ProcessCanvasSection() {
+  const { lang } = useLanguage();
+  const processCopy = getCopy(lang).process;
+  const localizedStages: SimpleStage[] = SIMPLE_STAGES.map((stage) => {
+    const t = processCopy.stages.find((s) => s.number === stage.number);
+    return t ? { ...stage, ...t } : stage;
+  });
+
   const trackRef = useRef<HTMLDivElement | null>(null);
   const ghostRef = useRef<SVGPathElement | null>(null);
   const inkRef = useRef<SVGPathElement | null>(null);
-  const tipRef = useRef<SVGCircleElement | null>(null);
+  const inkClipRef = useRef<HTMLDivElement | null>(null);
+  const inkSvgRef = useRef<SVGSVGElement | null>(null);
+  const tipRef = useRef<HTMLSpanElement | null>(null);
   const knotRefs = useRef<(SVGCircleElement | null)[]>([]);
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
   const numRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const [selectedStage, setSelectedStage] = useState<SimpleStage | null>(null);
+  const [selectedStageNum, setSelectedStageNum] = useState<string | null>(null);
+  const selectedStage = selectedStageNum
+    ? localizedStages.find((s) => s.number === selectedStageNum) ?? null
+    : null;
 
   const measureAndSync = useCallback(() => {
     const track = trackRef.current;
@@ -141,14 +155,35 @@ export function ProcessCanvasSection() {
     ghost.setAttribute("d", d);
     ink.setAttribute("d", d);
 
-    const totalLen = ink.getTotalLength();
-    ink.style.strokeDasharray = String(totalLen);
+    // Build vertical lookup table directly from the cubic bezier waypoints
+    // (zero getTotalLength / getPointAtLength synchronous SVG layout flushes).
+    const lut: LutPoint[] = [];
+    const stepsPerSeg = 24;
+    for (let i = 1; i < waypoints.length; i++) {
+      const [x0, y0] = waypoints[i - 1];
+      const [x1, y1] = waypoints[i];
+      const dy = (y1 - y0) * 0.72;
+      const cy0 = y0 + dy;
+      const cy1 = y1 - dy;
+      const startStep = i === 1 ? 0 : 1;
+      for (let s = startStep; s <= stepsPerSeg; s++) {
+        const t = s / stepsPerSeg;
+        const inv = 1 - t;
+        const inv2 = inv * inv;
+        const t2 = t * t;
+        const px =
+          (inv2 * inv + 3 * inv2 * t) * x0 +
+          (3 * inv * t2 + t2 * t) * x1;
+        const py =
+          inv2 * inv * y0 +
+          3 * inv2 * t * cy0 +
+          3 * inv * t2 * cy1 +
+          t2 * t * y1;
+        lut.push({ x: px, y: py });
+      }
+    }
 
-    const samples = 300;
-    const lut: LutPoint[] = Array.from({ length: samples + 1 }, (_, i) => {
-      const pt = ink.getPointAtLength((totalLen * i) / samples);
-      return { x: pt.x, y: pt.y };
-    });
+    const totalLen = height;
 
     const numMetrics = stepRefs.current.map((stepEl, i) => {
       const numEl = numRefs.current[i];
@@ -162,23 +197,28 @@ export function ProcessCanvasSection() {
   }, []);
 
   useEffect(() => {
-    let geometry = measureAndSync();
+    let geometry: ReturnType<typeof measureAndSync> = null;
     const prefersReduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
 
     let targetY = 0;
     let activeY = 0;
+    let lastAppliedY = -9999;
     let rafId = 0;
     let lastTime = performance.now();
 
     const applyY = (y: number) => {
       if (!geometry) return;
-      const ink = inkRef.current;
-      const tip = tipRef.current;
-      if (!ink || !tip) return;
+      if (Math.abs(y - lastAppliedY) < 0.08) return;
+      lastAppliedY = y;
 
-      const { knots, totalLen, lut, numMetrics } = geometry;
+      const inkClip = inkClipRef.current;
+      const inkSvg = inkSvgRef.current;
+      const tip = tipRef.current;
+      if (!inkClip || !inkSvg || !tip) return;
+
+      const { height, knots, lut, numMetrics } = geometry;
       const idx = lut.findIndex((pt) => pt.y >= y);
       const pIdx = idx < 0 ? lut.length - 1 : idx;
       const prevPt = lut[Math.max(0, pIdx - 1)];
@@ -187,32 +227,47 @@ export function ProcessCanvasSection() {
         nextPt.y > prevPt.y
           ? clamp((y - prevPt.y) / (nextPt.y - prevPt.y), 0, 1)
           : 0;
-      const progress = (Math.max(0, pIdx - 1) + frac) / (lut.length - 1);
+      const tipX = prevPt.x + (nextPt.x - prevPt.x) * frac;
 
-      ink.style.strokeDashoffset = String(totalLen * (1 - progress));
-      tip.setAttribute("cx", String(prevPt.x + (nextPt.x - prevPt.x) * frac));
-      tip.setAttribute("cy", String(y));
+      const clipDy = y - height;
+      inkClip.style.transform = `translate3d(0, ${clipDy.toFixed(2)}px, 0)`;
+      inkSvg.style.transform = `translate3d(0, ${(-clipDy).toFixed(2)}px, 0)`;
+      tip.style.transform = `translate3d(${tipX.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
 
       knots.forEach(([, ky], i) => {
         const knot = knotRefs.current[i];
         if (knot) {
-          const isOn = y >= ky - 6;
-          knot.style.fill = isOn ? "var(--brand-light-primary)" : "#FFFFFF";
-          knot.style.stroke = isOn ? "var(--brand-light-primary)" : "#CBD5E1";
+          const nextOn = y >= ky - 6 ? "1" : "0";
+          if (knot.dataset.on !== nextOn) {
+            knot.dataset.on = nextOn;
+            knot.style.fill =
+              nextOn === "1" ? "var(--brand-light-primary)" : "#FFFFFF";
+            knot.style.stroke =
+              nextOn === "1" ? "var(--brand-light-primary)" : "#CBD5E1";
+          }
         }
 
         const stepEl = stepRefs.current[i];
         if (stepEl) {
-          stepEl.dataset.active = y >= ky - 120 ? "1" : "0";
+          const nextActive = y >= ky - 120 ? "1" : "0";
+          if (stepEl.dataset.active !== nextActive) {
+            stepEl.dataset.active = nextActive;
+          }
         }
 
         const numEl = numRefs.current[i];
         const metric = numMetrics[i];
-        if (numEl && metric) {
+        const clipEl = numEl?.lastElementChild as HTMLElement | null;
+        if (clipEl && metric) {
           const q = prefersReduced
             ? 1
             : clamp((y - metric.top + metric.height * 0.5) / metric.height, 0, 1);
-          numEl.style.setProperty("--q", q.toFixed(3));
+          const pct = (1 - q) * 100;
+          const inner = clipEl.firstElementChild as HTMLElement | null;
+          clipEl.style.transform = `translate3d(0, ${(-pct).toFixed(2)}%, 0)`;
+          if (inner) {
+            inner.style.transform = `translate3d(0, ${pct.toFixed(2)}%, 0)`;
+          }
         }
       });
     };
@@ -243,7 +298,7 @@ export function ProcessCanvasSection() {
       }
 
       const diff = targetY - activeY;
-      activeY += diff * (1 - Math.exp(-dt * 9.5));
+      activeY += diff * (1 - Math.exp(-dt * 12.5));
       applyY(activeY);
 
       if (Math.abs(diff) > 0.25) {
@@ -269,32 +324,44 @@ export function ProcessCanvasSection() {
       applyY(activeY);
     };
 
-    syncTarget();
-    activeY = targetY;
-    applyY(activeY);
-    document.fonts?.ready.then(handleResize);
+    const initDelay = window.scrollY < 100 ? 180 : 0;
+    let initRaf = 0;
+    const initTimer = window.setTimeout(() => {
+      initRaf = requestAnimationFrame(() => {
+        geometry = measureAndSync();
+        syncTarget();
+        activeY = targetY;
+        applyY(activeY);
+      });
+    }, initDelay);
+    document.fonts?.ready.then(() => {
+      if (geometry) handleResize();
+    });
 
     window.addEventListener("scroll", scheduleTick, { passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
 
     return () => {
+      window.clearTimeout(initTimer);
+      if (initRaf) cancelAnimationFrame(initRaf);
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", scheduleTick);
       window.removeEventListener("resize", handleResize);
     };
   }, [measureAndSync]);
 
+  const isModalOpen = Boolean(selectedStageNum);
   useEffect(() => {
-    if (!selectedStage) return;
+    if (!isModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedStage(null);
+      if (e.key === "Escape") setSelectedStageNum(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedStage]);
+  }, [isModalOpen]);
 
   const currentIdx = selectedStage
-    ? SIMPLE_STAGES.findIndex((s) => s.number === selectedStage.number)
+    ? localizedStages.findIndex((s) => s.number === selectedStage.number)
     : -1;
 
   return (
@@ -305,17 +372,20 @@ export function ProcessCanvasSection() {
       <div className="mx-auto max-w-7xl px-6 sm:px-10 lg:px-12">
         <div className="max-w-2xl">
           <p className="font-mono text-xs font-semibold tracking-wider text-[var(--brand-light-primary)] uppercase">
-            How We Work
+            {processCopy.eyebrow}
           </p>
           <h2 className="mt-2 font-display text-5xl tracking-wide text-slate-950 uppercase sm:text-6xl lg:text-7xl">
-            4 Simple Steps{" "}
+            {processCopy.headlinePrefix}{" "}
             <span className="font-editorial font-normal tracking-normal text-[var(--brand-light-primary)] lowercase italic">
-              to go live
+              {processCopy.headlineAccent}
             </span>
           </h2>
+          <p className="mt-4 font-grotesk text-base leading-relaxed text-slate-600">
+            {processCopy.intro}
+          </p>
         </div>
 
-        {/* Juna Winding Cubic Bezier Track + Alternating Left/Right Steps */}
+        {/* Winding Cubic Bezier Track + Alternating Left/Right Steps */}
         <div ref={trackRef} className="relative mt-10 sm:mt-14">
           <svg
             aria-hidden="true"
@@ -325,13 +395,6 @@ export function ProcessCanvasSection() {
               ref={ghostRef}
               fill="none"
               stroke="#E2E8F0"
-              strokeWidth={3}
-              strokeLinecap="round"
-            />
-            <path
-              ref={inkRef}
-              fill="none"
-              stroke="var(--brand-light-primary)"
               strokeWidth={3}
               strokeLinecap="round"
             />
@@ -348,10 +411,44 @@ export function ProcessCanvasSection() {
                 style={{ transition: "fill 0.45s ease, stroke 0.45s ease" }}
               />
             ))}
-            <circle ref={tipRef} r={9} fill="var(--brand-light-primary)" />
           </svg>
 
-          {SIMPLE_STAGES.map((stage, i) => {
+          {/* Compositor GPU Vertical Clip Reveal for Active Ink Path (zero SVG repaint on scroll) */}
+          <div
+            ref={inkClipRef}
+            aria-hidden="true"
+            style={{
+              transform: "translate3d(0, -100%, 0)",
+              willChange: "transform",
+            }}
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
+            <svg
+              ref={inkSvgRef}
+              style={{
+                transform: "translate3d(0, 100%, 0)",
+                willChange: "transform",
+              }}
+              className="h-full w-full overflow-visible"
+            >
+              <path
+                ref={inkRef}
+                fill="none"
+                stroke="var(--brand-light-primary)"
+                strokeWidth={3}
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+
+          <span
+            ref={tipRef}
+            aria-hidden="true"
+            style={{ willChange: "transform" }}
+            className="pointer-events-none absolute top-0 left-0 -mt-[9px] -ml-[9px] h-[18px] w-[18px] rounded-full bg-[var(--brand-light-primary)]"
+          />
+
+          {localizedStages.map((stage, i) => {
             const isEven = i % 2 === 1;
             const words = stage.title.split(" ");
 
@@ -364,13 +461,13 @@ export function ProcessCanvasSection() {
                 data-active="0"
                 className={`group/step relative flex min-h-[420px] items-center md:h-[68svh] md:min-h-[460px] ${
                   isEven
-                    ? "justify-end pr-10 pl-4 md:pr-[calc(7%+76px)] md:pl-0"
-                    : "justify-start pr-4 pl-10 md:pr-0 md:pl-[calc(7%+76px)]"
+                    ? "justify-end pr-12 pl-4 md:pr-[calc(7%+96px)] md:pl-0"
+                    : "justify-start pr-4 pl-12 md:pr-0 md:pl-[calc(7%+96px)]"
                 }`}
               >
                 {/* Text Block Revealed on Scroll */}
                 <div className="relative z-10 w-full max-w-[490px] pt-16 md:pt-0">
-                  <small className="block font-mono text-xs font-semibold tracking-wider text-[var(--brand-light-primary)] uppercase opacity-0 translate-y-3.5 transition-all duration-700 delay-100 ease-[cubic-bezier(0.2,0.7,0.1,1)] group-data-[active=1]/step:translate-y-0 group-data-[active=1]/step:opacity-100">
+                  <small className="block font-grotesk text-xs font-semibold text-[var(--brand-light-primary)] opacity-0 translate-y-3.5 transition-[opacity,transform] duration-700 delay-100 ease-[cubic-bezier(0.2,0.7,0.1,1)] group-data-[active=1]/step:translate-y-0 group-data-[active=1]/step:opacity-100 motion-reduce:transition-none">
                     {stage.cadence}
                   </small>
 
@@ -394,27 +491,26 @@ export function ProcessCanvasSection() {
                     ))}
                   </h3>
 
-                  <p className="mt-3 font-grotesk text-base leading-relaxed text-slate-600 opacity-0 translate-y-3.5 transition-all duration-700 delay-250 ease-[cubic-bezier(0.2,0.7,0.1,1)] group-data-[active=1]/step:translate-y-0 group-data-[active=1]/step:opacity-100 sm:text-lg">
+                  <p className="mt-3 font-grotesk text-base leading-relaxed text-slate-600 opacity-0 translate-y-3.5 transition-[opacity,transform] duration-700 delay-250 ease-[cubic-bezier(0.2,0.7,0.1,1)] group-data-[active=1]/step:translate-y-0 group-data-[active=1]/step:opacity-100 motion-reduce:transition-none sm:text-lg">
                     {stage.shortLine}
                   </p>
 
                   <button
                     type="button"
-                    onClick={() => setSelectedStage(stage)}
-                    className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 font-avant text-xs font-bold text-slate-800 opacity-0 translate-y-3 shadow-xs transition-all duration-700 delay-300 hover:border-[var(--brand-light-primary)] hover:text-[var(--brand-light-primary)] group-data-[active=1]/step:translate-y-0 group-data-[active=1]/step:opacity-100"
+                    onClick={() => setSelectedStageNum(stage.number)}
+                    className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 font-avant text-xs font-bold text-slate-800 opacity-0 translate-y-3 shadow-xs transition-[opacity,transform,border-color,color] duration-700 delay-300 hover:border-[var(--brand-light-primary)] hover:text-[var(--brand-light-primary)] group-data-[active=1]/step:translate-y-0 group-data-[active=1]/step:opacity-100 motion-reduce:transition-none"
                   >
-                    <span>See Step {stage.number} details</span>
+                    <span>{processCopy.deliverablesLabel} {stage.number}</span>
                     <Maximize2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                {/* Giant Step Numeral with Top-to-Bottom Clip-Path Scroll Wipe */}
+                {/* Giant Step Numeral with Compositor GPU Transform Wipe */}
                 <div
                   ref={(el) => {
                     numRefs.current[i] = el;
                   }}
                   aria-hidden="true"
-                  style={{ "--q": "0" } as React.CSSProperties}
                   className={`pointer-events-none absolute select-none font-display text-[92px] leading-[0.8] font-normal tracking-tight md:top-1/2 md:-translate-y-1/2 md:text-[clamp(150px,18vw,280px)] ${
                     isEven
                       ? "top-8 left-10 md:right-auto md:left-[12%]"
@@ -424,12 +520,20 @@ export function ProcessCanvasSection() {
                   <span className="block text-slate-200">{stage.number}</span>
                   <span
                     style={{
-                      clipPath:
-                        "inset(0 0 calc(100% - var(--q, 0) * 100%) 0)",
+                      transform: "translate3d(0, -100%, 0)",
+                      willChange: "transform",
                     }}
-                    className="absolute inset-0 block text-[var(--brand-light-primary)]"
+                    className="pointer-events-none absolute inset-0 block overflow-hidden"
                   >
-                    {stage.number}
+                    <span
+                      style={{
+                        transform: "translate3d(0, 100%, 0)",
+                        willChange: "transform",
+                      }}
+                      className="block text-[var(--brand-light-primary)]"
+                    >
+                      {stage.number}
+                    </span>
                   </span>
                 </div>
               </div>
@@ -453,7 +557,7 @@ export function ProcessCanvasSection() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
-              onClick={() => setSelectedStage(null)}
+              onClick={() => setSelectedStageNum(null)}
               className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
             />
 
@@ -476,14 +580,14 @@ export function ProcessCanvasSection() {
                 <button
                   type="button"
                   aria-label="Close stage details"
-                  onClick={() => setSelectedStage(null)}
+                  onClick={() => setSelectedStageNum(null)}
                   className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-sm hover:bg-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
                 <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                   <span className="font-mono text-[11px] font-semibold text-[var(--brand-dark-accent)] uppercase">
-                    Step {selectedStage.number} · {selectedStage.cadence}
+                    {lang === "hi" ? "Stage" : "Step"} {selectedStage.number} · {selectedStage.cadence}
                   </span>
                   <h3
                     id="stage-popup-title"
@@ -518,35 +622,35 @@ export function ProcessCanvasSection() {
                       disabled={currentIdx <= 0}
                       onClick={() => {
                         if (currentIdx > 0) {
-                          setSelectedStage(SIMPLE_STAGES[currentIdx - 1]);
+                          setSelectedStageNum(localizedStages[currentIdx - 1].number);
                         }
                       }}
                       className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
-                      <span>Prev</span>
+                      <span>{lang === "hi" ? "Pichla" : "Prev"}</span>
                     </button>
                     <button
                       type="button"
-                      disabled={currentIdx >= SIMPLE_STAGES.length - 1}
+                      disabled={currentIdx >= localizedStages.length - 1}
                       onClick={() => {
-                        if (currentIdx < SIMPLE_STAGES.length - 1) {
-                          setSelectedStage(SIMPLE_STAGES[currentIdx + 1]);
+                        if (currentIdx < localizedStages.length - 1) {
+                          setSelectedStageNum(localizedStages[currentIdx + 1].number);
                         }
                       }}
                       className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
                     >
-                      <span>Next</span>
+                      <span>{lang === "hi" ? "Agla" : "Next"}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
                   <Link
                     href="/contact"
-                    onClick={() => setSelectedStage(null)}
+                    onClick={() => setSelectedStageNum(null)}
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--brand-light-primary)] px-4 text-xs font-semibold text-white shadow-sm hover:bg-[var(--brand-light-primary-hover)]"
                   >
-                    <span>Start Step {selectedStage.number}</span>
+                    <span>{processCopy.startPrefix} {selectedStage.number}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { useBrandPalette } from "@/lib/brand-palette";
+import { useLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 
 interface SolutionCardItem {
   id: string;
@@ -17,7 +19,7 @@ interface SolutionCardItem {
   tag: string;
   title: string;
   shortLine: string;
-  bullets: string[];
+  bullets: readonly string[];
   image: string;
   href: string;
   accentHex: string;
@@ -32,10 +34,10 @@ const SOLUTIONS: SolutionCardItem[] = [
   {
     id: "systems",
     index: "02",
-    tag: "Systems",
-    title: "Smart Work Tools",
-    shortLine: "Billing, stock, and customer CRM in one place.",
-    bullets: ["CRM & Billing", "Auto Reports", "Cloud Sync"],
+    tag: "Operations",
+    title: "Custom CRM & ERP",
+    shortLine: "Sales pipelines, GST invoicing, and warehouse stock unified in one real-time portal.",
+    bullets: ["CRM & GST Billing", "Live Inventory", "Cloud Sync"],
     image: "/images/custom/matrix-erp-showcase.jpg",
     href: "/services#enterprise-systems",
     accentHex: "#22D3EE",
@@ -45,10 +47,10 @@ const SOLUTIONS: SolutionCardItem[] = [
   {
     id: "websites",
     index: "01",
-    tag: "Websites",
-    title: "Business Websites",
-    shortLine: "Fast sites that open clean on every phone.",
-    bullets: ["Mobile Friendly", "Fast Load", "SEO Ready"],
+    tag: "Frontend",
+    title: "Flagship Websites",
+    shortLine: "Engineered with Next.js for instant mobile loads and higher buyer conversion.",
+    bullets: ["Sub-1s Mobile", "Core Vitals", "SEO Schema"],
     image: "/images/custom/matrix-hero-showcase.jpg",
     href: "/services#web-engineering",
     accentHex: "#38BDF8",
@@ -58,10 +60,10 @@ const SOLUTIONS: SolutionCardItem[] = [
   {
     id: "marketing",
     index: "03",
-    tag: "Growth",
-    title: "More Customers",
-    shortLine: "Google rank and ads that bring real calls.",
-    bullets: ["Google SEO", "Ad Campaigns", "Social Reach"],
+    tag: "Acquisition",
+    title: "Search & Paid Ads",
+    shortLine: "Local search structure paired with campaign call attribution.",
+    bullets: ["Local Search", "Ad Tracking", "Social Reach"],
     image: "/images/custom/matrix-crm-showcase.jpg",
     href: "/services#digital-engagement",
     accentHex: "#F472B6",
@@ -71,10 +73,10 @@ const SOLUTIONS: SolutionCardItem[] = [
   {
     id: "stores",
     index: "04",
-    tag: "Stores",
-    title: "Online Stores",
-    shortLine: "Simple shops with UPI and card checkout.",
-    bullets: ["Easy Cart", "UPI & Cards", "Order Alerts"],
+    tag: "Commerce",
+    title: "High-Converting Stores",
+    shortLine: "Shopify and custom storefronts wired with instant Razorpay UPI and order alerts.",
+    bullets: ["Fast Checkout", "UPI & Cards", "Order Webhooks"],
     image: "/images/custom/matrix-shop-showcase.jpg",
     href: "/services#web-engineering",
     accentHex: "#38BDF8",
@@ -84,10 +86,10 @@ const SOLUTIONS: SolutionCardItem[] = [
   {
     id: "design",
     index: "05",
-    tag: "Branding",
-    title: "Clean Design",
-    shortLine: "Modern screens and logos people trust.",
-    bullets: ["UI Screens", "Logo & Kit", "Motion Polish"],
+    tag: "Identity",
+    title: "Product UI & Branding",
+    shortLine: "Readable component kits, wordmarks, and motion built to scale.",
+    bullets: ["UI Screens", "Logo & Kit", "Motion Specs"],
     image: "/images/custom/matrix-brand-identity.jpg",
     href: "/services#digital-engagement",
     accentHex: "#A78BFA",
@@ -97,10 +99,10 @@ const SOLUTIONS: SolutionCardItem[] = [
   {
     id: "support",
     index: "06",
-    tag: "24/7 Care",
-    title: "24/7 Support",
-    shortLine: "Daily backups, speed updates, and direct support anytime.",
-    bullets: ["Daily Backup", "Security Lock", "Direct Phone"],
+    tag: "Care",
+    title: "24/7 Engineering Desk",
+    shortLine: "Offsite backups, security hardening, and direct phone access to our developers.",
+    bullets: ["Daily Backups", "Security Lock", "Direct Devs"],
     image: "/images/custom/matrix-udaipur-studio.jpg",
     href: "/services#it-consulting",
     accentHex: "#22D3EE",
@@ -120,13 +122,24 @@ function smoothstep(edge0: number, edge1: number, x: number) {
 
 export function ParallaxSolutions() {
   const { mode } = useBrandPalette();
+  const { lang } = useLanguage();
+  const solCopy = getCopy(lang).solutions;
+  const isMono = mode === "mono";
   const isLogo = mode === "logo";
   const wallRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const captionRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const [previewItem, setPreviewItem] = useState<SolutionCardItem | null>(null);
+  const localizedSolutions: SolutionCardItem[] = SOLUTIONS.map((item) => {
+    const t = solCopy.items.find((x) => x.id === item.id);
+    return t ? { ...item, ...t } : item;
+  });
+
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const previewItem = previewId
+    ? localizedSolutions.find((s) => s.id === previewId) ?? null
+    : null;
 
   // Juna Ardoise wall scroll engine: log-scale zoom-out + opposing column parallax
   useEffect(() => {
@@ -174,6 +187,7 @@ export function ParallaxSolutions() {
       const initZoom = Math.max(gw / cardW, gh / paneH) * 1.004;
       const maxScroll = Math.max(1, wall.offsetHeight - grid.offsetHeight);
 
+      const widths = cardRefs.current;
       metrics = {
         gw,
         gh,
@@ -185,10 +199,15 @@ export function ParallaxSolutions() {
         maxScroll,
         isDesktop: true,
       };
+      void widths;
+    };
 
+    const syncCardWidths = () => {
+      if (!metrics.isDesktop || !metrics.cardW) return;
+      const w = `${metrics.cardW}px`;
       SOLUTIONS.forEach((_, i) => {
         const el = cardRefs.current[i];
-        if (el) el.style.width = `${cardW}px`;
+        if (el && el.style.width !== w) el.style.width = w;
       });
     };
 
@@ -238,7 +257,10 @@ export function ParallaxSolutions() {
         )}px, 0) scale(${scale.toFixed(5)})`;
 
         if (cap) {
-          cap.style.opacity = captionOpacity.toFixed(3);
+          const nextOp = captionOpacity.toFixed(3);
+          if (cap.style.opacity !== nextOp) {
+            cap.style.opacity = nextOp;
+          }
         }
       });
     };
@@ -268,7 +290,7 @@ export function ParallaxSolutions() {
       }
 
       const diff = targetX - currentX;
-      currentX += diff * (1 - Math.exp(-dt * 7.5));
+      currentX += diff * (1 - Math.exp(-dt * 11.5));
       applyWallTransforms(currentX);
 
       if (Math.abs(diff) > 0.00025) {
@@ -280,20 +302,42 @@ export function ParallaxSolutions() {
       }
     }
 
-    measureMetrics();
-    syncTarget();
-    currentX = prefersReduced ? 1 : targetX;
-    applyWallTransforms(currentX);
-
     const handleResize = () => {
       measureMetrics();
       syncTarget();
+      syncCardWidths();
       applyWallTransforms(currentX);
     };
+
+    const initDelay = window.scrollY < 100 ? 90 : 0;
+    let initRaf = 0;
+    const initTimer = window.setTimeout(() => {
+      initRaf = requestAnimationFrame(() => {
+        measureMetrics();
+        syncTarget();
+        syncCardWidths();
+        currentX = prefersReduced ? 1 : targetX;
+        applyWallTransforms(currentX);
+      });
+    }, initDelay);
+
+    // Pre-decode showcase wall images asynchronously during calm post-drop hold
+    const decodeTimer = window.setTimeout(() => {
+      SOLUTIONS.forEach((item) => {
+        const pre = new window.Image();
+        pre.src = item.image;
+        if (typeof pre.decode === "function") {
+          pre.decode().catch(() => {});
+        }
+      });
+    }, 3600);
 
     window.addEventListener("scroll", scheduleTick, { passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
     return () => {
+      window.clearTimeout(initTimer);
+      window.clearTimeout(decodeTimer);
+      if (initRaf) cancelAnimationFrame(initRaf);
       if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", scheduleTick);
       window.removeEventListener("resize", handleResize);
@@ -301,35 +345,40 @@ export function ParallaxSolutions() {
   }, []);
 
   useEffect(() => {
-    if (!previewItem) return;
+    if (!previewId) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewItem(null);
+      if (e.key === "Escape") setPreviewId(null);
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [previewItem]);
+  }, [previewId]);
 
   const handleQuickPreview = useCallback((item: SolutionCardItem) => {
-    setPreviewItem(item);
+    setPreviewId(item.id);
   }, []);
 
   return (
     <section
       id="solutions"
-      className="relative rounded-t-[28px] bg-[#0A111E] pt-14 pb-8 text-white sm:rounded-t-[36px] sm:pt-16"
+      className={`relative rounded-t-[28px] pt-14 pb-8 text-white sm:rounded-t-[36px] sm:pt-16 ${
+        isMono ? "bg-[#050505]" : "bg-[#0A111E]"
+      }`}
     >
       {/* Top Header */}
       <div className="mx-auto max-w-7xl px-6 sm:px-10 lg:px-12">
         <div className="max-w-xl">
           <p className="font-mono text-xs font-semibold tracking-wider text-[var(--brand-dark-accent)] uppercase">
-            Our Work
+            {solCopy.eyebrow}
           </p>
           <h2 className="mt-2 font-display text-4xl tracking-wide text-white uppercase sm:text-5xl lg:text-6xl">
-            What We Make{" "}
+            {solCopy.headlinePrefix}{" "}
             <span className="font-editorial font-normal tracking-normal text-[var(--brand-dark-accent)] lowercase italic">
-              for your business
+              {solCopy.headlineAccent}
             </span>
           </h2>
+          <p className="mt-3 font-grotesk text-sm leading-relaxed text-slate-300 sm:text-base">
+            {solCopy.intro}
+          </p>
         </div>
       </div>
 
@@ -339,7 +388,7 @@ export function ParallaxSolutions() {
               ref={gridRef}
               className="sticky top-0 h-screen w-full overflow-hidden"
             >
-              {SOLUTIONS.map((item, i) => (
+              {localizedSolutions.map((item, i) => (
                 <div
                   key={item.id}
                   ref={(el) => {
@@ -353,19 +402,24 @@ export function ParallaxSolutions() {
                   }}
                   className="group absolute top-0 left-0"
                 >
-                  <div className="relative aspect-[8/5] w-full overflow-hidden rounded-2xl border border-white/15 bg-[#121B2E] shadow-2xl">
+                  <div
+                    className={`relative aspect-[8/5] w-full overflow-hidden rounded-2xl border border-white/15 shadow-lg ${
+                      isMono ? "bg-[#0C0C0E]" : "bg-[#121B2E]"
+                    }`}
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.image}
                       alt={item.title}
-                      className="h-full w-full object-cover brightness-105 transition-transform duration-700 group-hover:scale-105"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                     />
 
                     <button
                       type="button"
                       onClick={() => handleQuickPreview(item)}
                       aria-label={`Quick preview ${item.title}`}
-                      className="absolute top-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-slate-950/60 text-white opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100 hover:bg-slate-950"
+                      className="absolute top-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-slate-950/85 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 hover:bg-slate-950"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
                     </button>
@@ -376,12 +430,21 @@ export function ParallaxSolutions() {
                     ref={(el) => {
                       captionRefs.current[i] = el;
                     }}
+                    style={{ opacity: 0, willChange: "opacity" }}
                     className="mt-3 flex items-start justify-between gap-3 px-1"
                   >
                     <div className="min-w-0">
                       <span
                         className="font-mono text-[10px] font-semibold tracking-wider uppercase"
-                        style={{ color: isLogo ? item.logoAccentHex : item.accentHex }}
+                        style={{
+                          color: isMono
+                            ? item.index === "01"
+                              ? "#3B82F6"
+                              : "#A1A1AA"
+                            : isLogo
+                              ? item.logoAccentHex
+                              : item.accentHex,
+                        }}
                       >
                         {item.index} · {item.tag}
                       </span>
@@ -405,23 +468,27 @@ export function ParallaxSolutions() {
 
           {/* Mobile Stacked Cards */}
           <div className="mx-auto mt-10 grid max-w-7xl gap-6 px-6 pb-10 sm:grid-cols-2 md:hidden">
-            {SOLUTIONS.map((item) => (
+            {localizedSolutions.map((item) => (
               <div
                 key={item.id}
-                className="overflow-hidden rounded-3xl border border-white/15 bg-[#121B2E] p-3"
+                className={`overflow-hidden rounded-3xl border border-white/15 p-3 ${
+                  isMono ? "bg-[#0C0C0E]" : "bg-[#121B2E]"
+                }`}
               >
                 <div className="relative aspect-[8/5] overflow-hidden rounded-2xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.image}
                     alt={item.title}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover brightness-105"
                   />
                   <button
                     type="button"
                     onClick={() => handleQuickPreview(item)}
                     aria-label={`Quick preview ${item.title}`}
-                    className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/65 text-white backdrop-blur-md"
+                    className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/85 text-white"
                   >
                     <Maximize2 className="h-3.5 w-3.5" />
                   </button>
@@ -430,7 +497,15 @@ export function ParallaxSolutions() {
                   <div>
                     <span
                       className="font-mono text-[10px] font-semibold uppercase"
-                      style={{ color: isLogo ? item.logoAccentHex : item.accentHex }}
+                      style={{
+                        color: isMono
+                          ? item.index === "01"
+                            ? "#3B82F6"
+                            : "#A1A1AA"
+                          : isLogo
+                            ? item.logoAccentHex
+                            : item.accentHex,
+                      }}
                     >
                       {item.index} · {item.tag}
                     </span>
@@ -455,7 +530,7 @@ export function ParallaxSolutions() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setPreviewItem(null)}
+            onClick={() => setPreviewId(null)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md"
           >
             <motion.div
@@ -464,7 +539,9 @@ export function ParallaxSolutions() {
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
               transition={{ type: "spring", stiffness: 320, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/15 bg-[#121B2E] text-white shadow-2xl"
+              className={`relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/15 text-white shadow-2xl ${
+                isMono ? "bg-[#0B0B0D]" : "bg-[#121B2E]"
+              }`}
             >
               <div className="relative h-60 w-full overflow-hidden sm:h-68">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -475,13 +552,17 @@ export function ParallaxSolutions() {
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#121B2E] via-[#121B2E]/50 to-transparent"
+                  className={
+                    isMono
+                      ? "absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#0B0B0D] via-[#0B0B0D]/55 to-transparent"
+                      : "absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#121B2E] via-[#121B2E]/50 to-transparent"
+                  }
                 />
                 <button
                   type="button"
-                  onClick={() => setPreviewItem(null)}
+                  onClick={() => setPreviewId(null)}
                   aria-label="Close preview"
-                  className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/70 text-white backdrop-blur-md hover:bg-slate-950"
+                  className="absolute top-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/85 text-white hover:bg-slate-950"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -509,7 +590,11 @@ export function ParallaxSolutions() {
                       <Check
                         className="h-4 w-4 shrink-0"
                         style={{
-                          color: isLogo ? previewItem.logoAccentHex : previewItem.accentHex,
+                          color: isMono
+                            ? "#3B82F6"
+                            : isLogo
+                              ? previewItem.logoAccentHex
+                              : previewItem.accentHex,
                         }}
                       />
                       <span className="font-avant text-xs font-bold text-white">
@@ -522,17 +607,17 @@ export function ParallaxSolutions() {
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
                   <Link
                     href="/contact"
-                    onClick={() => setPreviewItem(null)}
+                    onClick={() => setPreviewId(null)}
                     className="rounded-full border border-white/20 px-4 py-2 font-avant text-xs font-bold text-white hover:bg-white/10"
                   >
-                    Talk to Team
+                    {lang === "hi" ? "Team se Baat Karein" : "Talk to Team"}
                   </Link>
                   <Link
                     href={previewItem.href}
-                    onClick={() => setPreviewItem(null)}
+                    onClick={() => setPreviewId(null)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-dark-accent)] px-5 py-2 font-avant text-xs font-bold text-[var(--brand-dark-accent-ink)] hover:bg-[var(--brand-dark-accent-hover)]"
                   >
-                    <span>Open Service</span>
+                    <span>{lang === "hi" ? "Details Dekhein" : "Open Service"}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

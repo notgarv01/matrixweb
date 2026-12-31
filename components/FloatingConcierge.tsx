@@ -13,7 +13,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { FAQS, SITE_CONFIG } from "@/lib/data";
+import { SITE_CONFIG } from "@/lib/data";
+import { useLanguage, type SiteLanguage } from "@/lib/language";
+import { getCopy } from "@/lib/site-copy";
 import { cn } from "@/lib/utils";
 
 interface ChatMessage {
@@ -26,20 +28,16 @@ interface ChatMessage {
 
 type ConciergeTab = "chat" | "faq";
 
-const QUICK_PROMPTS = [
-  "How long does a website take?",
-  "CRM / ERP tools",
-  "Post-launch support & SEO",
-  "Hire full-time team",
-  "Talk on WhatsApp",
-];
-
-function buildAiReply(input: string): Omit<ChatMessage, "id" | "role"> {
+function buildAiReply(input: string, lang: SiteLanguage): Omit<ChatMessage, "id" | "role"> {
   const q = input.toLowerCase();
+  const c = getCopy(lang).concierge;
 
-  if (q.includes("whatsapp") || q.includes("call") || q.includes("phone") || q.includes("contact")) {
+  if (q.includes("whatsapp") || q.includes("call") || q.includes("phone") || q.includes("contact") || q.includes("baat")) {
     return {
-      text: `You can reach our Udaipur team directly at ${SITE_CONFIG.salesPhone} or ${SITE_CONFIG.email}. Want to open WhatsApp right now?`,
+      text:
+        lang === "hi"
+          ? `Aap hamari Udaipur team se sidhe ${SITE_CONFIG.salesPhone} ya ${SITE_CONFIG.email} par connect kar sakte hain. Kya WhatsApp open karein?`
+          : `You can reach our Udaipur team directly at ${SITE_CONFIG.salesPhone} or ${SITE_CONFIG.email}. Want to open WhatsApp right now?`,
       actionHref: `https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
         "Hi Matrix Web Infotech, I'd like to discuss a project."
       )}`,
@@ -47,58 +45,58 @@ function buildAiReply(input: string): Omit<ChatMessage, "id" | "role"> {
     };
   }
 
-  if (q.includes("hire") || q.includes("team") || q.includes("full-time") || q.includes("developer")) {
+  if (q.includes("hire") || q.includes("team") || q.includes("full-time") || q.includes("dedicated")) {
     return {
-      text: FAQS[3].answer,
+      text: c.faqs[3].answer,
       actionHref: "/contact",
-      actionLabel: "Discuss Team Hiring",
+      actionLabel: lang === "hi" ? "Team Hiring Discuss Karein" : "Discuss Team Hiring",
     };
   }
 
   if (q.includes("crm") || q.includes("erp") || q.includes("billing") || q.includes("tool") || q.includes("software")) {
     return {
-      text: "We build custom CRM pipelines, GST billing dashboards, inventory tools, and instant WhatsApp lead alerts tailored to your team's workflow — replacing messy spreadsheets.",
+      text:
+        lang === "hi"
+          ? "Hum aapke business ke workflow ke according custom CRM, GST billing, inventory systems aur WhatsApp lead alerts build karte hain."
+          : "We build custom CRMs, GST billing workflows, inventory systems, and WhatsApp lead notifications around your team's workflow.",
       actionHref: "/services#enterprise-systems",
-      actionLabel: "View Business Systems",
+      actionLabel: lang === "hi" ? "Business Systems Dekhein" : "View Business Systems",
     };
   }
 
   if (q.includes("seo") || q.includes("ads") || q.includes("marketing") || q.includes("lead") || q.includes("support") || q.includes("launch")) {
     return {
-      text: FAQS[2].answer,
+      text: c.faqs[2].answer,
       actionHref: "/services#digital-engagement",
-      actionLabel: "See Growth & Support",
+      actionLabel: lang === "hi" ? "Growth & Support Dekhein" : "See Growth & Support",
     };
   }
 
-  if (q.includes("price") || q.includes("cost") || q.includes("time") || q.includes("long") || q.includes("website") || q.includes("store")) {
+  if (q.includes("price") || q.includes("cost") || q.includes("time") || q.includes("long") || q.includes("website") || q.includes("kitna")) {
     return {
-      text: FAQS[1].answer,
+      text: c.faqs[1].answer,
       actionHref: "/contact",
-      actionLabel: "Request a Quote",
+      actionLabel: lang === "hi" ? "Quote Request Karein" : "Request a Quote",
     };
   }
 
   return {
-    text: FAQS[0].answer,
+    text: c.faqs[0].answer,
     actionHref: "/services",
-    actionLabel: "Explore Services",
+    actionLabel: lang === "hi" ? "Services Dekhein" : "Explore Services",
   };
 }
 
 export default function FloatingConcierge() {
+  const { lang } = useLanguage();
+  const c = getCopy(lang).concierge;
+
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<ConciergeTab>("chat");
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "welcome",
-      role: "bot",
-      text: "Hi! I'm the Matrix AI Assistant. Ask me a question or switch to Common Questions above for quick answers.",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const msgIdRef = useRef(0);
@@ -135,7 +133,7 @@ export default function FloatingConcierge() {
     setTyping(true);
 
     window.setTimeout(() => {
-      const reply = buildAiReply(trimmed);
+      const reply = buildAiReply(trimmed, lang);
       setMessages((prev) => [
         ...prev,
         {
@@ -162,20 +160,20 @@ export default function FloatingConcierge() {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             role="dialog"
             aria-label="Matrix AI Assistant"
-            className="flex h-[500px] w-[min(375px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#070C18]/95 text-white shadow-[0_24px_70px_rgba(2,6,23,0.75)] backdrop-blur-xl"
+            className="mono-surface-card flex h-[500px] w-[min(375px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#070C18]/95 text-white shadow-[0_24px_70px_rgba(2,6,23,0.75)] backdrop-blur-xl"
           >
             {/* Header + Chat/FAQ Tab Switcher */}
-            <div className="border-b border-white/10 bg-[#0B1224] px-4 pt-3 pb-2.5">
+            <div className="mono-surface-dark border-b border-white/10 bg-[#0B1224] px-4 pt-3 pb-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--brand-pill-border)] bg-[var(--brand-pill-bg)] text-[var(--brand-dark-accent)]">
                     <Bot className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-xs font-bold text-white">Matrix AI</p>
-                    <p className="flex items-center gap-1 font-mono text-[10px] text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      Instant Project Guide
+                    <p className="text-xs font-bold text-white">{c.title}</p>
+                    <p className="flex items-center gap-1 font-mono text-[10px] text-[var(--brand-dark-secondary)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-dark-accent)]" />
+                      {c.subtitle}
                     </p>
                   </div>
                 </div>
@@ -201,7 +199,7 @@ export default function FloatingConcierge() {
                   )}
                 >
                   <Sparkles className="h-3 w-3" />
-                  <span>Ask AI</span>
+                  <span>{c.tabChat}</span>
                 </button>
                 <button
                   type="button"
@@ -214,7 +212,7 @@ export default function FloatingConcierge() {
                   )}
                 >
                   <HelpCircle className="h-3 w-3" />
-                  <span>Common Questions</span>
+                  <span>{c.tabFaq}</span>
                 </button>
               </div>
             </div>
@@ -222,9 +220,9 @@ export default function FloatingConcierge() {
             {tab === "faq" ? (
               <div className="flex-1 space-y-2 overflow-y-auto p-3.5">
                 <p className="px-1 font-mono text-[10px] font-semibold tracking-wider text-[var(--brand-dark-accent)] uppercase">
-                  Simple Answers · Direct Team
+                  {c.faqSub}
                 </p>
-                {FAQS.map((item, idx) => {
+                {c.faqs.map((item, idx) => {
                   const isOpen = openFaqIdx === idx;
                   return (
                     <div
@@ -267,6 +265,11 @@ export default function FloatingConcierge() {
                 ref={scrollRef}
                 className="flex-1 space-y-3 overflow-y-auto px-4 py-3.5 text-xs"
               >
+                <div className="flex flex-col items-start">
+                  <div className="max-w-[85%] rounded-2xl rounded-bl-sm border border-white/10 bg-white/[0.06] px-3.5 py-2.5 leading-relaxed text-slate-200">
+                    {c.welcome}
+                  </div>
+                </div>
                 {messages.map((msg) => {
                   const isUser = msg.role === "user";
                   const isExternal = msg.actionHref?.startsWith("http");
@@ -325,7 +328,7 @@ export default function FloatingConcierge() {
 
             {/* Quick Prompts */}
             <div className="flex flex-wrap gap-1.5 border-t border-white/10 px-3 py-2">
-              {QUICK_PROMPTS.map((prompt) => (
+              {c.quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -349,7 +352,7 @@ export default function FloatingConcierge() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about websites, CRM, SEO..."
+                placeholder={c.inputPlaceholder}
                 className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-white placeholder:text-slate-500 outline-none focus:border-[var(--brand-pill-border)]"
               />
               <button
@@ -371,10 +374,10 @@ export default function FloatingConcierge() {
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? "Close AI Chatbot" : "Open Matrix AI Chatbot"}
         aria-expanded={open}
-        className="inline-flex h-12 items-center gap-2 rounded-full border border-[var(--brand-pill-border)] bg-[#070C18]/95 px-4 text-sm font-semibold text-white shadow-[0_12px_36px_rgba(2,6,23,0.55)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0B1326] focus:outline-none"
+        className="mono-surface-dark inline-flex h-12 items-center gap-2 rounded-full border border-[var(--brand-pill-border)] bg-[#070C18]/95 px-4 text-sm font-semibold text-white shadow-[0_12px_36px_rgba(2,6,23,0.55)] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-black focus:outline-none"
       >
         <Sparkles className="h-4 w-4 text-[var(--brand-dark-accent)]" />
-        <span className="hidden sm:inline">Ask AI</span>
+        <span className="hidden sm:inline">{c.trigger}</span>
       </button>
     </div>
   );
